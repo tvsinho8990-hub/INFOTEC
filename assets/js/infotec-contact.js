@@ -116,7 +116,7 @@
             : Math.random().toString(36).slice(2, 10).toUpperCase();
         const protocolo = `INF-${data}-${sufixo}`;
 
-        requests.push({
+        const record = {
             protocolo,
             nome,
             email,
@@ -126,7 +126,19 @@
             aceiteTermos: true,
             status: 'Registrada neste navegador',
             criadoEm: agora.toISOString()
-        });
+        };
+        requests.push(record);
+
+        if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+            window.STOCKFLOW_SERVICE.createContactRequest(record).then(() => {
+                form.reset();
+                showStatus('success', `Solicitação enviada à INFOTEC. Protocolo: ${protocolo}.`);
+            }).catch((error) => {
+                console.error(error);
+                showStatus('error', 'Não foi possível enviar a solicitação ao servidor.');
+            });
+            return;
+        }
 
         try {
             localStorage.setItem(storageKey, JSON.stringify(requests));

@@ -76,6 +76,8 @@ A aplicação atual utiliza recursos de armazenamento do navegador:
 
 Os dados armazenados localmente não representam automaticamente um banco de dados centralizado ou sincronizado entre computadores.
 
+O projeto já inclui uma integração preparada para PostgreSQL/Supabase em `supabase/`. Consulte [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) para criar o banco e configurar o projeto. Quando `assets/js/supabase-config.js` está configurado, patrimônio, estoque, movimentações e solicitações usam o banco remoto. Sem essa configuração, o frontend mantém o fallback local.
+
 Evite utilizar informações pessoais ou corporativas reais em ambientes de demonstração.
 
 ## 7. Configurações e segurança
@@ -103,6 +105,38 @@ Evite utilizar informações pessoais ou corporativas reais em ambientes de demo
 ## 10. Documentação complementar
 
 Consulte `docs/documentacao.html` para informações institucionais, diretrizes de uso, padrões de engenharia e canais de atendimento da INFOTEC.
+
+## 11. Estado da integração Supabase
+
+O banco PostgreSQL já inclui autenticação, patrimônio, estoque, movimentações,
+suporte, contato, auditoria e anexos privados.
+
+Checklist antes da publicação:
+
+- [ ] executar a migração atualizada no SQL Editor;
+- [ ] executar o seed atualizado;
+- [ ] executar `supabase/verify.sql`;
+- [ ] executar `supabase/test.sql`;
+- [ ] testar login, patrimônio, estoque, suporte e anexos;
+- [ ] confirmar os dados em `Table Editor` e `audit_logs`;
+- [ ] configurar backups no projeto Supabase;
+- [ ] configurar o domínio público em Authentication;
+- [ ] testar novamente após publicar em HTTPS.
+
+## 12. Publicação no GitHub Pages
+
+O repositório inclui o workflow [.github/workflows/pages.yml](.github/workflows/pages.yml).
+
+Após enviar as alterações para a branch `main`:
+
+1. Abra o repositório no GitHub.
+2. Vá em **Settings → Pages**.
+3. Em **Build and deployment**, selecione **GitHub Actions**.
+4. Aguarde a execução do workflow **Deploy GitHub Pages**.
+5. Abra a URL exibida pelo ambiente `github-pages`.
+
+O arquivo público [supabase-config.js](assets/js/supabase-config.js) contém apenas
+a URL e a chave pública do Supabase. Ele não contém `service_role` ou `secret`.
 
 ---
 

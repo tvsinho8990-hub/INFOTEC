@@ -114,6 +114,44 @@
             criadoEm: new Date().toISOString()
         });
 
+        const nome = campo('name');
+        const payload = {
+            protocolo,
+            nome,
+            email: campo('email'),
+            categoria: campo('category'),
+            prioridade: campo('priority'),
+            assunto: campo('subject'),
+            mensagem: message.value.trim(),
+            anexo: attachment.files[0] ? attachment.files[0].name : null
+        };
+
+        const finalizarEnvio = () => {
+            manterStatus = true;
+            form.reset();
+            updateCharacterCount();
+            fileName.textContent = '';
+            showStatus('success', `Solicitação enviada, ${nome}. Protocolo ${protocolo}.`);
+        };
+
+        if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+            (async () => {
+                try {
+                    const attachmentPath = await window.STOCKFLOW_SERVICE.uploadSupportAttachment(
+                        protocolo,
+                        attachment.files[0] || null
+                    );
+                    payload.anexo = attachmentPath || payload.anexo;
+                    await window.STOCKFLOW_SERVICE.createSupportRequest(payload);
+                    finalizarEnvio();
+                } catch (error) {
+                    console.error(error);
+                    showStatus('error', 'Não foi possível enviar a solicitação ao servidor.');
+                }
+            })();
+            return;
+        }
+
         try {
             localStorage.setItem(requestsKey, JSON.stringify(requests));
         } catch (error) {
@@ -121,7 +159,6 @@
             return;
         }
 
-        const nome = campo('name');
         manterStatus = true;
         form.reset();
         updateCharacterCount();
@@ -141,6 +178,19 @@
     const notification = document.getElementById('notificationButton');
     if (notification) {
         notification.addEventListener('click', () => {
+            if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+                window.STOCKFLOW_SERVICE.getSupportRequestCount().then((count) => {
+                    showStatus('success', count
+                        ? `Você tem ${count} solicitação(ões) registrada(s).`
+                        : 'Nenhuma solicitação registrada.');
+                    formStatus.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }).catch((error) => {
+                    console.error(error);
+                    showStatus('error', 'Não foi possível consultar o servidor.');
+                });
+                return;
+            }
+
             const requests = readRequests();
 
             if (requests === null) {

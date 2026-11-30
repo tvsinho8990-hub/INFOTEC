@@ -9,12 +9,7 @@
 
     const STORAGE_KEY = 'stockflowAppState';
     const STATE_VERSION = 2;
-    const DEMO_ADMINS = {
-        guto: { senha: 'guto123', nome: 'Guto Medeiros' },
-        thiago: { senha: 'thiago123', nome: 'Thiago' }
-    };
     const SESSION_KEY = 'stockflowSession';
-    const DEMO_CLIENT_PASSWORDS = { anderson: '123456' };
     const REGISTRADO_POR = 'Administrador';
     const SEM_RESPONSAVEL = '—';
     const CONSERVACOES = ['Bom', 'Regular', 'Necessita manutenção'];
@@ -102,11 +97,93 @@
     let appState = loadState();
     let lastSavedState = clone(appState);
 
+    async function sincronizarPatrimoniosSupabase() {
+        if (!window.STOCKFLOW_SERVICE || !window.STOCKFLOW_SERVICE.configured) return false;
+
+        try {
+            const [assets, movements, profiles] = await Promise.all([
+                window.STOCKFLOW_SERVICE.listAssets(),
+                window.STOCKFLOW_SERVICE.listAssetMovements(),
+                window.STOCKFLOW_SERVICE.listProfiles()
+            ]);
+
+            appState.patrimonios = assets.map((item) => ({
+                codigo: item.code,
+                descricao: item.description,
+                categoria: item.asset_categories ? item.asset_categories.name : 'Informática',
+                responsavel: item.profiles ? item.profiles.name : SEM_RESPONSAVEL,
+                status: item.status,
+                conservacao: item.condition,
+                dataCadastro: item.registered_at
+            }));
+
+            appState.movimentacoes = movements.map((item) => ({
+                data: item.movement_date,
+                patrimonio: item.assets ? item.assets.code : '',
+                acao: item.action,
+                responsavel: item.profiles_to ? item.profiles_to.name : SEM_RESPONSAVEL,
+                registradoPor: item.profiles_registered ? item.profiles_registered.name : 'Administrador'
+            }));
+
+            appState.usuarios = profiles.map((item) => ({
+                nome: item.name,
+                departamento: item.departments ? item.departments.name : 'Sem departamento',
+                matricula: item.registration || '',
+                status: item.active ? 'Ativo' : 'Inativo'
+            }));
+
+            renderAll();
+            return true;
+        } catch (error) {
+            console.error('Falha ao sincronizar patrimônios:', error);
+            showAlert('dashboard', 'Não foi possível carregar os patrimônios do banco.', true);
+            return false;
+        }
+    }
+
+    async function sincronizarEstoqueSupabase() {
+        if (!window.STOCKFLOW_SERVICE || !window.STOCKFLOW_SERVICE.configured) return false;
+
+        try {
+            const [items, movements] = await Promise.all([
+                window.STOCKFLOW_SERVICE.listStockItems(),
+                window.STOCKFLOW_SERVICE.listStockMovements()
+            ]);
+
+            appState.estoque = items.map((item) => ({
+                produto: item.name,
+                categoria: item.stock_categories ? item.stock_categories.name : 'Sem categoria',
+                quantidade: item.quantity,
+                minimo: item.minimum
+            }));
+
+            appState.estoqueMovimentos = movements.map((item) => ({
+                produto: item.stock_items ? item.stock_items.name : '',
+                tipo: item.type,
+                quantidade: item.quantity,
+                data: item.movement_date
+            }));
+
+            renderAll();
+            return true;
+        } catch (error) {
+            console.error('Falha ao sincronizar estoque:', error);
+            showAlert('dashboard', 'Não foi possível carregar o estoque do banco.', true);
+            return false;
+        }
+    }
+
     // Sessão do administrador (some ao fechar a aba). Só Guto e Thiago têm acesso ao painel.
     function lerSessao() {
         try {
             const s = JSON.parse(sessionStorage.getItem(SESSION_KEY));
-            return s && s.tipo === 'admin' && DEMO_ADMINS[s.usuario] ? { tipo: 'admin', usuario: s.usuario, nome: DEMO_ADMINS[s.usuario].nome } : null;
+            if (s && s.tipo === 'admin') {
+                return { tipo: 'admin', usuario: s.usuario || '', nome: s.nome || 'Administrador' };
+            }
+            if (s && s.tipo === 'cliente') {
+                return s;
+            }
+            return null;
         } catch (error) {
             return null;
         }
@@ -128,6 +205,11 @@
     let navigationHistory = [];
 
     function saveState() {
+        if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+            lastSavedState = clone(appState);
+            return true;
+        }
+
         if (storageWriteBlocked) {
             appState = clone(lastSavedState);
             return false;
@@ -657,19 +739,52 @@
     }
 
     function autenticar(usuario, senha) {
-        usuario = norm(usuario);
-        const admin = DEMO_ADMINS[usuario];
-        if (admin && admin.senha === senha) return { tipo: 'admin', nome: admin.nome, usuario };
-        const cliente = appState.clientes.find((c) => c.usuario === usuario);
-        if (cliente && DEMO_CLIENT_PASSWORDS[usuario] === senha) return { ...cliente, tipo: 'cliente' };
+        void usuario;
+        void senha;
         return null;
     }
 
-    function loginCliente(event) {
+    async function loginCliente(event) {
         event.preventDefault();
         const usuario = document.getElementById('loginUsuario').value;
         const senha = document.getElementById('loginSenha').value;
         const erro = document.getElementById('loginError');
+
+        if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+            try {
+                const session = await window.STOCKFLOW_SERVICE.signIn(usuario.trim(), senha);
+                const role = session.profile.role;
+                if (!['admin', 'operator'].includes(role)) {
+                    currentUser = { tipo: 'cliente', nome: session.profile.name, usuario: session.user.email };
+                } else {
+                    currentUser = { tipo: 'admin', nome: session.profile.name, usuario: session.user.email };
+                }
+                gravarSessao(currentUser);
+                if (erro) erro.style.display = 'none';
+
+                if (currentUser.tipo === 'admin') {
+                    const destino = telaPendente || 'dashboard';
+                    telaPendente = null;
+                    openApp(destino);
+                    sincronizarPatrimoniosSupabase();
+                    sincronizarEstoqueSupabase();
+                } else {
+                    setDisplay(null, 'client-portal');
+                    showClientScreen('client-dashboard');
+                    renderClientPortal();
+                    scrollTop();
+                }
+                return;
+            } catch (error) {
+                console.error(error);
+                if (erro) {
+                    erro.textContent = 'Usuário ou senha inválidos.';
+                    erro.style.display = 'block';
+                }
+                return;
+            }
+        }
+
         const conta = autenticar(usuario, senha);
 
         if (!conta) {
@@ -693,6 +808,9 @@
     }
 
     function logoutCliente() {
+        if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+            window.STOCKFLOW_SERVICE.signOut().catch((error) => console.error(error));
+        }
         currentUser = null;
         telaPendente = null;
         gravarSessao(null);
@@ -702,7 +820,7 @@
 
     /* ---------- formulários ---------- */
 
-    function cadastrarPatrimonio(event) {
+    async function cadastrarPatrimonio(event) {
         event.preventDefault();
         if (!event.target.checkValidity()) {
             event.target.reportValidity();
@@ -721,6 +839,30 @@
             showAlert('cadastro-patrimonio', resultado.erro, true);
             return;
         }
+
+        if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+            try {
+                await window.STOCKFLOW_SERVICE.createAsset({
+                    codigo: val('numeroPatrimonio').trim().toUpperCase(),
+                    descricao: val('descricaoPatrimonio').trim(),
+                    categoria: val('categoriaPatrimonio').trim(),
+                    conservacao: val('conservacaoPatrimonio') || 'Bom',
+                    dataCadastro: val('dataCadastro')
+                });
+                await sincronizarPatrimoniosSupabase();
+                event.target.reset();
+                syncDateField();
+                replaceWith('patrimonios');
+                showAlert('patrimonios', `Patrimônio ${resultado.codigo} cadastrado com sucesso.`);
+                return;
+            } catch (error) {
+                console.error(error);
+                await sincronizarPatrimoniosSupabase();
+                showAlert('cadastro-patrimonio', error.message || 'Não foi possível cadastrar o patrimônio no banco.', true);
+                return;
+            }
+        }
+
         if (!saveState()) {
             renderAll();
             showAlert('cadastro-patrimonio', 'Não foi possível salvar. A alteração foi desfeita.', true);
@@ -733,7 +875,7 @@
         showAlert('patrimonios', `Patrimônio ${resultado.codigo} cadastrado com sucesso.`);
     }
 
-    function cadastrarUsuario(event) {
+    async function cadastrarUsuario(event) {
         event.preventDefault();
         if (!event.target.checkValidity()) {
             event.target.reportValidity();
@@ -750,6 +892,19 @@
             showAlert('cadastro-usuario', resultado.erro, true);
             return;
         }
+
+        if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+            await sincronizarPatrimoniosSupabase();
+            event.target.reset();
+            replaceWith('usuarios');
+            showAlert(
+                'usuarios',
+                'Novos usuários devem ser criados em Authentication → Users no Supabase e vinculados em profiles.',
+                true
+            );
+            return;
+        }
+
         if (!saveState()) {
             renderAll();
             showAlert('cadastro-usuario', 'Não foi possível salvar. A alteração foi desfeita.', true);
@@ -788,7 +943,7 @@
                 </form>`;
             boxMov.before(wrap);
             document.getElementById('movAcao').addEventListener('change', toggleResponsavel);
-            document.getElementById('formMovimentacao').addEventListener('submit', (event) => {
+            document.getElementById('formMovimentacao').addEventListener('submit', async (event) => {
                 event.preventDefault();
                 const resultado = registrarMovimentacaoCore({
                     patrimonio: document.getElementById('movPatrimonio').value,
@@ -796,6 +951,25 @@
                     responsavel: document.getElementById('movResponsavel').value
                 });
                 if (!resultado.ok) { showAlert('movimentacoes', resultado.erro, true); return; }
+
+                if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+                    try {
+                        await window.STOCKFLOW_SERVICE.createAssetMovement({
+                            patrimonio: document.getElementById('movPatrimonio').value,
+                            acao: document.getElementById('movAcao').value,
+                            responsavel: document.getElementById('movResponsavel').value
+                        });
+                        await sincronizarPatrimoniosSupabase();
+                        showAlert('movimentacoes', `Movimentação registrada. Novo status: ${resultado.status}.`);
+                        return;
+                    } catch (error) {
+                        console.error(error);
+                        await sincronizarPatrimoniosSupabase();
+                        showAlert('movimentacoes', error.message || 'Não foi possível registrar a movimentação no banco.', true);
+                        return;
+                    }
+                }
+
                 if (!saveState()) {
                     renderAll();
                     showAlert('movimentacoes', 'Não foi possível salvar. A movimentação foi desfeita.', true);
@@ -858,7 +1032,7 @@
 
             document.getElementById('produtoCancelar').addEventListener('click', limparEdicaoProduto);
 
-            formProduto.addEventListener('submit', (event) => {
+            formProduto.addEventListener('submit', async (event) => {
                 event.preventDefault();
                 if (!formProduto.checkValidity()) {
                     formProduto.reportValidity();
@@ -882,6 +1056,34 @@
                     return;
                 }
 
+                if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+                    try {
+                        if (original) {
+                            await window.STOCKFLOW_SERVICE.updateStockItem(original, {
+                                produto: dados.produto.trim(),
+                                categoria: dados.categoria.trim(),
+                                minimo: Number(dados.minimo)
+                            });
+                        } else {
+                            await window.STOCKFLOW_SERVICE.createStockItem({
+                                produto: dados.produto.trim(),
+                                categoria: dados.categoria.trim(),
+                                quantidade: Number(dados.quantidade),
+                                minimo: Number(dados.minimo)
+                            });
+                        }
+                        await sincronizarEstoqueSupabase();
+                        limparEdicaoProduto();
+                        showAlert('estoque', original ? 'Produto atualizado com sucesso.' : 'Produto cadastrado com sucesso.');
+                        return;
+                    } catch (error) {
+                        console.error(error);
+                        await sincronizarEstoqueSupabase();
+                        showAlert('estoque', error.message || 'Não foi possível salvar o produto no banco.', true);
+                        return;
+                    }
+                }
+
                 if (!saveState()) {
                     renderAll();
                     showAlert('estoque', 'Não foi possível salvar. A alteração do produto foi desfeita.', true);
@@ -895,7 +1097,7 @@
             const tabelaEstoque = $('#estoque tbody');
             if (tabelaEstoque && !tabelaEstoque.dataset.productActionsBound) {
                 tabelaEstoque.dataset.productActionsBound = 'true';
-                tabelaEstoque.addEventListener('click', (event) => {
+                tabelaEstoque.addEventListener('click', async (event) => {
                     const botao = event.target.closest('[data-product-action]');
                     if (!botao) return;
 
@@ -930,6 +1132,20 @@
                             return;
                         }
 
+                        if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+                            try {
+                                await window.STOCKFLOW_SERVICE.deleteStockItem(produto);
+                                await sincronizarEstoqueSupabase();
+                                showAlert('estoque', 'Produto excluído com sucesso.');
+                                return;
+                            } catch (error) {
+                                console.error(error);
+                                await sincronizarEstoqueSupabase();
+                                showAlert('estoque', error.message || 'Não foi possível excluir o produto no banco.', true);
+                                return;
+                            }
+                        }
+
                         if (!saveState()) {
                             renderAll();
                             showAlert('estoque', 'Não foi possível salvar. A exclusão foi desfeita.', true);
@@ -961,7 +1177,7 @@
                     <div class="form-actions" style="margin-top:16px"><button type="submit" class="action-button">Registrar</button></div>
                 </form>`;
             boxEst.before(wrap);
-            document.getElementById('formEstoque').addEventListener('submit', (event) => {
+            document.getElementById('formEstoque').addEventListener('submit', async (event) => {
                 event.preventDefault();
                 const formulario = document.getElementById('formEstoque');
                 if (!formulario.checkValidity()) {
@@ -975,6 +1191,28 @@
                     data: document.getElementById('estData').value
                 });
                 if (!resultado.ok) { showAlert('estoque', resultado.erro, true); return; }
+
+                if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+                    try {
+                        await window.STOCKFLOW_SERVICE.createStockMovement({
+                            produto: document.getElementById('estProduto').value,
+                            tipo: document.getElementById('estTipo').value,
+                            quantidade: Number(document.getElementById('estQuantidade').value),
+                            data: document.getElementById('estData').value
+                        });
+                        await sincronizarEstoqueSupabase();
+                        document.getElementById('estQuantidade').value = '';
+                        document.getElementById('estData').value = hojeISO();
+                        showAlert('estoque', 'Movimento de estoque registrado com sucesso.');
+                        return;
+                    } catch (error) {
+                        console.error(error);
+                        await sincronizarEstoqueSupabase();
+                        showAlert('estoque', error.message || 'Não foi possível registrar o movimento no banco.', true);
+                        return;
+                    }
+                }
+
                 if (!saveState()) {
                     renderAll();
                     showAlert('estoque', 'Não foi possível salvar. A movimentação de estoque foi desfeita.', true);
@@ -1067,6 +1305,27 @@
         if (storageRecoveryWarning) {
             showAlert('dashboard', storageRecoveryWarning, true);
         }
+
+        if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+            window.STOCKFLOW_SERVICE.getSessionProfile().then((session) => {
+                if (!session) return;
+                currentUser = {
+                    tipo: ['admin', 'operator'].includes(session.profile.role) ? 'admin' : 'cliente',
+                    nome: session.profile.name,
+                    usuario: session.user.email
+                };
+                gravarSessao(currentUser);
+                sincronizarPatrimoniosSupabase();
+                sincronizarEstoqueSupabase();
+                if (currentUser.tipo === 'admin') {
+                    const hash = window.location.hash ? window.location.hash.slice(1) : '';
+                    openApp(APP_SCREENS.includes(hash) ? hash : 'dashboard');
+                }
+            }).catch((error) => {
+                console.warn('Não foi possível restaurar a sessão do Supabase:', error);
+            });
+        }
+
         routeFromHash();
         if (typeof window.addEventListener === 'function') window.addEventListener('hashchange', routeFromHash);
         window.StockFlow = {
