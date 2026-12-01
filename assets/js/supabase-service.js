@@ -17,8 +17,14 @@
                 .select('id,name,role,active')
                 .eq('id', data.user.id)
                 .single();
-            if (profileError) throw profileError;
-            if (!profile.active) throw new Error('Esta conta está desativada.');
+            if (profileError) {
+                await client.auth.signOut();
+                throw profileError;
+            }
+            if (!profile.active) {
+                await client.auth.signOut();
+                throw new Error('Esta conta está desativada.');
+            }
 
             return { user: data.user, profile };
         },
@@ -40,8 +46,14 @@
                 .select('id,name,role,active')
                 .eq('id', sessionData.session.user.id)
                 .single();
-            if (error) throw error;
-            if (!profile.active) return null;
+            if (error) {
+                await client.auth.signOut();
+                throw error;
+            }
+            if (!profile.active) {
+                await client.auth.signOut();
+                return null;
+            }
             return { user: sessionData.session.user, profile };
         },
 

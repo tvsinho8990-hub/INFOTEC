@@ -173,21 +173,6 @@
         }
     }
 
-    // Sessão do administrador (some ao fechar a aba). Só Guto e Thiago têm acesso ao painel.
-    function lerSessao() {
-        try {
-            const s = JSON.parse(sessionStorage.getItem(SESSION_KEY));
-            if (s && s.tipo === 'admin') {
-                return { tipo: 'admin', usuario: s.usuario || '', nome: s.nome || 'Administrador' };
-            }
-            if (s && s.tipo === 'cliente') {
-                return s;
-            }
-            return null;
-        } catch (error) {
-            return null;
-        }
-    }
     function gravarSessao(conta) {
         try {
             if (conta && conta.tipo === 'admin') sessionStorage.setItem(SESSION_KEY, JSON.stringify(conta));
@@ -197,7 +182,7 @@
         }
     }
 
-    let currentUser = lerSessao();
+    let currentUser = null;
     let telaPendente = null;
     const isAdmin = () => Boolean(currentUser && currentUser.tipo === 'admin');
     const autor = () => (isAdmin() ? currentUser.nome : REGISTRADO_POR);
@@ -776,9 +761,11 @@
                 }
                 return;
             } catch (error) {
-                console.error(error);
+                if (!error || error.status !== 400) console.error(error);
+                currentUser = null;
+                gravarSessao(null);
                 if (erro) {
-                    erro.textContent = 'Usuário ou senha inválidos.';
+                    erro.textContent = 'E-mail ou senha inválidos.';
                     erro.style.display = 'block';
                 }
                 return;
@@ -1307,6 +1294,7 @@
         }
 
         if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+            gravarSessao(null);
             window.STOCKFLOW_SERVICE.getSessionProfile().then((session) => {
                 if (!session) return;
                 currentUser = {
@@ -1322,6 +1310,8 @@
                     openApp(APP_SCREENS.includes(hash) ? hash : 'dashboard');
                 }
             }).catch((error) => {
+                currentUser = null;
+                gravarSessao(null);
                 console.warn('Não foi possível restaurar a sessão do Supabase:', error);
             });
         }
