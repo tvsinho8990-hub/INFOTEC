@@ -386,7 +386,7 @@
 
         async createContactRequest(request) {
             if (!client) throw new Error('Supabase não configurado.');
-            const { data, error } = await client
+            const { error } = await client
                 .from('contact_requests')
                 .insert({
                     protocol: request.protocolo,
@@ -397,11 +397,8 @@
                     message: request.mensagem,
                     terms_accepted: true,
                     status: 'Registrada'
-                })
-                .select('protocol')
-                .single();
+                });
             if (error) throw error;
-            return data;
         }
     };
 })();
