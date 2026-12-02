@@ -1485,3 +1485,25 @@ a.back-button{text-decoration:none;display:inline-block}
         grid-template-columns: 1fr;
     }
 }
+
+.contact-requests-status{
+    padding:14px 20px;
+    color:var(--muted);
+    font-size:13px;
+}
+
+.contact-requests-table-wrap{
+    overflow-x:auto;
+}
+
+.contact-requests-table{
+    min-width:900px;
+}
+
+.contact-request-message{
+    max-width:32rem;
+    margin-top:8px;
+    color:var(--text);
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+}

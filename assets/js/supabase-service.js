@@ -384,6 +384,17 @@
             return count || 0;
         },
 
+        async listContactRequests() {
+            if (!client) throw new Error('Supabase não configurado.');
+            const { data, error } = await client
+                .from('contact_requests')
+                .select('protocol,name,email,service,budget,message,status,created_at')
+                .order('created_at', { ascending: false })
+                .limit(100);
+            if (error) throw error;
+            return data || [];
+        },
+
         async createContactRequest(request) {
             if (!client) throw new Error('Supabase não configurado.');
             const { error } = await client

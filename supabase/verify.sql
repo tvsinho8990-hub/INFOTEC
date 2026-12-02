@@ -43,6 +43,12 @@ storage_check as (
     from storage.buckets
     where id = 'support-attachments' and public = false
   ) then 'configured' else 'missing' end as item
+),
+contact_access_check as (
+  select case when
+    has_table_privilege('authenticated', 'public.contact_requests', 'SELECT')
+    and not has_table_privilege('anon', 'public.contact_requests', 'SELECT')
+  then 'configured' else 'missing' end as item
 )
 select 'tables' as check_type, item from tables_check
 union all select 'policies', item from policies_check
@@ -53,6 +59,7 @@ union all select 'seed_assets', assets from counts_check
 union all select 'seed_stock_categories', stock_categories from counts_check
 union all select 'seed_stock_items', stock_items from counts_check
 union all select 'storage_bucket', item from storage_check
+union all select 'contact_staff_read_access', item from contact_access_check
 union all select 'asset_count', assets from counts_check
 union all select 'stock_item_count', stock_items from counts_check;
 

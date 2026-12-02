@@ -14,7 +14,7 @@
     const SEM_RESPONSAVEL = '—';
     const CONSERVACOES = ['Bom', 'Regular', 'Necessita manutenção'];
     const ACOES = ['Cautela', 'Transferência', 'Devolução', 'Manutenção', 'Baixa'];
-    const APP_SCREENS = ['dashboard', 'patrimonios', 'cadastro-patrimonio', 'usuarios', 'cadastro-usuario', 'estoque', 'movimentacoes'];
+    const APP_SCREENS = ['dashboard', 'patrimonios', 'cadastro-patrimonio', 'usuarios', 'cadastro-usuario', 'estoque', 'movimentacoes', 'solicitacoes-contato'];
 
     const DEFAULT_STATE = window.STOCKFLOW_DEFAULT_STATE;
 
@@ -169,6 +169,49 @@
         } catch (error) {
             console.error('Falha ao sincronizar estoque:', error);
             showAlert('dashboard', 'Não foi possível carregar o estoque do banco.', true);
+            return false;
+        }
+    }
+
+    async function sincronizarSolicitacoesContato() {
+        const tabela = $('#contactRequestsTable');
+        const status = $('#contactRequestsStatus');
+        if (!tabela || !status) return false;
+        if (!isAdmin()) {
+            status.textContent = 'Acesso restrito à equipe autorizada.';
+            return false;
+        }
+        if (!window.STOCKFLOW_SERVICE || !window.STOCKFLOW_SERVICE.configured) {
+            status.textContent = 'O Supabase não está configurado.';
+            return false;
+        }
+
+        tabela.innerHTML = '<tr><td colspan="6">Carregando solicitações...</td></tr>';
+        status.textContent = 'Carregando solicitações...';
+
+        try {
+            const requests = await window.STOCKFLOW_SERVICE.listContactRequests();
+            tabela.innerHTML = requests.length
+                ? requests.map((request) => {
+                    const date = new Date(request.created_at);
+                    const createdAt = Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('pt-BR');
+                    return `
+                        <tr>
+                            <td><strong>${esc(request.protocol)}</strong><br><small>${esc(createdAt)}</small></td>
+                            <td>${esc(request.name)}<br><a href="mailto:${encodeURIComponent(request.email)}">${esc(request.email)}</a></td>
+                            <td>${esc(request.service)}</td>
+                            <td>${esc(request.budget)}</td>
+                            <td><details><summary>Ver mensagem</summary><p class="contact-request-message">${esc(request.message)}</p></details></td>
+                            <td>${esc(request.status)}</td>
+                        </tr>`;
+                }).join('')
+                : '<tr><td colspan="6">Nenhuma solicitação encontrada.</td></tr>';
+            status.textContent = `${requests.length} solicitação(ões) carregada(s).`;
+            return true;
+        } catch (error) {
+            console.error('Falha ao carregar solicitações de contato:', error);
+            tabela.innerHTML = '<tr><td colspan="6">Não foi possível carregar as solicitações.</td></tr>';
+            status.textContent = 'Falha ao consultar. Verifique sua sessão e se a migração de acesso da equipe foi aplicada.';
             return false;
         }
     }
@@ -679,10 +722,19 @@
     }
 
     function navigate(screen) {
-        if (!screen || screen === currentScreen) return;
+        if (!screen) return;
+        if (screen === 'solicitacoes-contato' && !isAdmin()) {
+            openApp(screen);
+            return;
+        }
+        if (screen === currentScreen) {
+            if (screen === 'solicitacoes-contato') void sincronizarSolicitacoesContato();
+            return;
+        }
         navigationHistory.push(currentScreen);
         currentScreen = screen;
         showScreen(screen);
+        if (screen === 'solicitacoes-contato') void sincronizarSolicitacoesContato();
     }
 
     // Troca de tela sem deixar o formulário concluído no histórico
@@ -1283,7 +1335,8 @@
 
         Object.assign(window, {
             openApp, navigate, goBack, showScreen, loginCliente, showClientScreen, logoutCliente,
-            logoutAdmin: logoutCliente, backToLanding, cadastrarPatrimonio, cadastrarUsuario, openClientLogin
+            logoutAdmin: logoutCliente, backToLanding, cadastrarPatrimonio, cadastrarUsuario, openClientLogin,
+            sincronizarSolicitacoesContato
         });
         injetarFormularios();
         ligarRotulos();

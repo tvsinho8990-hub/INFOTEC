@@ -501,6 +501,16 @@
         Movimentações
     </button>
 
+    <div class="menu-label">
+        Atendimento
+    </div>
+
+    <button class="menu-button"
+            data-screen="solicitacoes-contato"
+            onclick="navigate('solicitacoes-contato')">
+        Solicitações comerciais
+    </button>
+
 </aside>
 
 
@@ -1300,6 +1310,41 @@
                 </tbody>
             </table>
         </div>
+    </section>
+
+    <section class="page" id="solicitacoes-contato">
+
+        <div class="page-header">
+            <div>
+                <h1>Solicitações comerciais</h1>
+                <p>Consulta restrita à equipe autorizada. Os registros são exibidos do mais recente ao mais antigo.</p>
+            </div>
+            <button type="button" class="back-button" onclick="sincronizarSolicitacoesContato()">Atualizar</button>
+        </div>
+
+        <div class="content-box">
+            <div id="contactRequestsStatus" class="contact-requests-status" role="status" aria-live="polite">
+                Abra esta tela para carregar as solicitações.
+            </div>
+            <div class="contact-requests-table-wrap">
+                <table class="table contact-requests-table">
+                    <thead>
+                        <tr>
+                            <th>Protocolo / Data</th>
+                            <th>Contato</th>
+                            <th>Serviço</th>
+                            <th>Orçamento</th>
+                            <th>Mensagem</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="contactRequestsTable">
+                        <tr><td colspan="6">As solicitações serão carregadas ao abrir esta tela.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
     </section>
 
 
