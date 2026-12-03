@@ -49,6 +49,16 @@ contact_access_check as (
     has_table_privilege('authenticated', 'public.contact_requests', 'SELECT')
     and not has_table_privilege('anon', 'public.contact_requests', 'SELECT')
   then 'configured' else 'missing' end as item
+),
+client_portal_policies_check as (
+  select count(*)::text as item
+  from pg_policies
+  where schemaname = 'public'
+    and policyname in (
+      'clients read related assets',
+      'clients read categories for related assets',
+      'clients read own asset movements'
+    )
 )
 select 'tables' as check_type, item from tables_check
 union all select 'policies', item from policies_check
@@ -60,6 +70,7 @@ union all select 'seed_stock_categories', stock_categories from counts_check
 union all select 'seed_stock_items', stock_items from counts_check
 union all select 'storage_bucket', item from storage_check
 union all select 'contact_staff_read_access', item from contact_access_check
+union all select 'client_portal_read_policies', item from client_portal_policies_check
 union all select 'asset_count', assets from counts_check
 union all select 'stock_item_count', stock_items from counts_check;
 

@@ -61,7 +61,7 @@
             if (!client) throw new Error('Supabase não configurado.');
             const { data, error } = await client
                 .from('assets')
-                .select('id,code,description,status,condition,registered_at,asset_categories(name),profiles(name)')
+                .select('id,code,description,status,condition,registered_at,responsible_id,asset_categories(name),profiles(name)')
                 .order('code');
             if (error) throw error;
             return data || [];
@@ -131,7 +131,7 @@
 
             const { data: asset, error: assetError } = await client
                 .from('assets')
-                .select('id,status')
+                .select('id,status,responsible_id')
                 .eq('code', movement.patrimonio)
                 .single();
             if (assetError) throw assetError;
@@ -156,6 +156,7 @@
                 .insert({
                     asset_id: asset.id,
                     action: movement.acao,
+                    from_responsible_id: asset.responsible_id,
                     to_responsible_id: toResponsibleId,
                     registered_by: registeredBy,
                     movement_date: movement.data || new Date().toISOString().slice(0, 10)

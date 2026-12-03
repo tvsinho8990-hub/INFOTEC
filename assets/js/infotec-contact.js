@@ -99,22 +99,17 @@
             return;
         }
 
-        const requests = readRequests();
-        if (requests === null) {
-            showStatus('error', 'O histórico local está inválido ou inacessível. Os dados existentes foram preservados; não foi possível registrar a solicitação.');
-            return;
-        }
-
         const agora = new Date();
         const data = [
             agora.getFullYear(),
             String(agora.getMonth() + 1).padStart(2, '0'),
             String(agora.getDate()).padStart(2, '0')
         ].join('');
-        const sufixo = window.crypto && window.crypto.randomUUID
-            ? window.crypto.randomUUID().slice(0, 8).toUpperCase()
-            : Math.random().toString(36).slice(2, 10).toUpperCase();
+        const sufixo = window.crypto && typeof window.crypto.randomUUID === 'function'
+            ? window.crypto.randomUUID().toUpperCase()
+            : `${Date.now()}-${Math.random().toString(36).slice(2, 14).toUpperCase()}`;
         const protocolo = `INF-${data}-${sufixo}`;
+        const remote = window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured;
 
         const record = {
             protocolo,
@@ -127,9 +122,7 @@
             status: 'Registrada neste navegador',
             criadoEm: agora.toISOString()
         };
-        requests.push(record);
-
-        if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+        if (remote) {
             window.STOCKFLOW_SERVICE.createContactRequest(record).then(() => {
                 form.reset();
                 showStatus('success', `Solicitação enviada à INFOTEC. Protocolo: ${protocolo}.`);
@@ -139,6 +132,13 @@
             });
             return;
         }
+
+        const requests = readRequests();
+        if (requests === null) {
+            showStatus('error', 'O histórico local está inválido ou inacessível. Os dados existentes foram preservados; não foi possível registrar a solicitação.');
+            return;
+        }
+        requests.push(record);
 
         try {
             localStorage.setItem(storageKey, JSON.stringify(requests));

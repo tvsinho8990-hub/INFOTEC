@@ -1137,6 +1137,77 @@ footer{
 }
 
 /* =========================
+   PORTAL CLIENTE SEPARADO
+========================= */
+
+body.client-route #client-login{
+    display:block;
+}
+
+.client-route .login-logo,
+.client-route .login-back{
+    text-decoration:none;
+}
+
+.client-route .login-back{
+    display:block;
+    text-align:center;
+}
+
+.client-route .client-top-actions{
+    display:flex;
+    align-items:center;
+    gap:16px;
+}
+
+.client-route .client-table-wrap{
+    overflow-x:auto;
+}
+
+.client-route .client-status{
+    display:inline-block;
+    padding:5px 9px;
+    border-radius:20px;
+    background:#eef5ff;
+    color:var(--blue);
+    white-space:nowrap;
+}
+
+.client-route .client-data-message[data-state="error"]{
+    background:#fff0f0;
+    border-color:#ffd2d2;
+}
+
+.client-route .client-data-message[data-state="error"] strong{
+    color:var(--danger);
+}
+
+.client-route button:disabled{
+    cursor:wait;
+    opacity:.65;
+}
+
+@media(max-width:650px){
+    .client-route .client-logout{
+        position:static;
+        flex:0 0 auto;
+        width:auto;
+        margin:0;
+    }
+
+    .client-route .client-client-label{
+        flex:0 0 auto;
+        margin:0;
+    }
+
+    .client-route .client-top-actions{
+        gap:8px;
+        flex-wrap:wrap;
+        justify-content:flex-end;
+    }
+}
+
+/* =========================
    RESPONSIVE
 ========================= */
 

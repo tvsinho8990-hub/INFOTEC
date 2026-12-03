@@ -1,7 +1,6 @@
 /*
- * StockFlow - dados iniciais da demonstração.
- * Espelham seed.sql (valide com: python build_db.py).
- * Carregado antes de app.js; o estado do usuário fica no localStorage.
+ * StockFlow - dados iniciais da demonstração local.
+ * Carregado antes de app.js; o estado local fica no localStorage.
  */
 window.STOCKFLOW_DEFAULT_STATE = {
     "patrimonios": [

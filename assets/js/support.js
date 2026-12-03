@@ -51,10 +51,13 @@
         return file.size <= maxFileSize && allowedExtensions.includes(extension);
     };
 
-    const gerarProtocolo = (total) => {
+    const gerarProtocolo = () => {
         const d = new Date();
         const pad = (n) => String(n).padStart(2, '0');
-        return `SF-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${String(total + 1).padStart(4, '0')}`;
+        const sufixo = window.crypto && typeof window.crypto.randomUUID === 'function'
+            ? window.crypto.randomUUID().toUpperCase()
+            : `${Date.now()}-${Math.random().toString(36).slice(2, 14).toUpperCase()}`;
+        return `SF-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${sufixo}`;
     };
 
     message.addEventListener('input', updateCharacterCount);
@@ -83,9 +86,10 @@
         if (!form.reportValidity()) return;
 
         const campo = (id) => document.getElementById(id).value.trim();
-        const requests = readRequests();
+        const remote = window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured;
+        const requests = remote ? null : readRequests();
 
-        if (requests === null) {
+        if (!remote && requests === null) {
             showStatus('error', 'O histórico de solicitações está inválido ou inacessível. Os dados anteriores foram preservados; não é possível registrar uma nova solicitação.');
             return;
         }
@@ -98,9 +102,8 @@
             return;
         }
 
-        const protocolo = gerarProtocolo(requests.length);
-
-        requests.push({
+        const protocolo = gerarProtocolo();
+        if (!remote) requests.push({
             protocolo,
             nome: campo('name'),
             email: campo('email'),
@@ -134,7 +137,7 @@
             showStatus('success', `Solicitação enviada, ${nome}. Protocolo ${protocolo}.`);
         };
 
-        if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+        if (remote) {
             (async () => {
                 try {
                     const attachmentPath = await window.STOCKFLOW_SERVICE.uploadSupportAttachment(

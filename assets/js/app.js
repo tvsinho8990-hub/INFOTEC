@@ -1,8 +1,7 @@
 /*
  * StockFlow - aplicação (front-end estático).
- * Os dados iniciais vêm de data.js (espelho de seed.sql).
- * Persistência: localStorage (chave "stockflowAppState").
- * ATENÇÃO: as credenciais abaixo são apenas de demonstração local.
+ * Os dados iniciais de demonstração vêm de data.js.
+ * A integração Supabase é a fonte de dados quando configurada; localStorage é fallback.
  */
 (() => {
     'use strict';
@@ -792,25 +791,18 @@
                 const session = await window.STOCKFLOW_SERVICE.signIn(usuario.trim(), senha);
                 const role = session.profile.role;
                 if (!['admin', 'operator'].includes(role)) {
-                    currentUser = { tipo: 'cliente', nome: session.profile.name, usuario: session.user.email };
-                } else {
-                    currentUser = { tipo: 'admin', nome: session.profile.name, usuario: session.user.email };
+                    window.location.assign('cliente.html');
+                    return;
                 }
+                currentUser = { tipo: 'admin', nome: session.profile.name, usuario: session.user.email };
                 gravarSessao(currentUser);
                 if (erro) erro.style.display = 'none';
 
-                if (currentUser.tipo === 'admin') {
-                    const destino = telaPendente || 'dashboard';
-                    telaPendente = null;
-                    openApp(destino);
-                    sincronizarPatrimoniosSupabase();
-                    sincronizarEstoqueSupabase();
-                } else {
-                    setDisplay(null, 'client-portal');
-                    showClientScreen('client-dashboard');
-                    renderClientPortal();
-                    scrollTop();
-                }
+                const destino = telaPendente || 'dashboard';
+                telaPendente = null;
+                openApp(destino);
+                sincronizarPatrimoniosSupabase();
+                sincronizarEstoqueSupabase();
                 return;
             } catch (error) {
                 if (!error || error.status !== 400) console.error(error);
@@ -1282,7 +1274,7 @@
         if (APP_SCREENS.includes(hash)) {
             openApp(hash);
         } else if (hash === 'login') {
-            openClientLogin();
+            window.location.replace('cliente.html');
         } else if (LANDING_ANCHORS.includes(hash)) {
             const landing = document.getElementById('landing');
             if (landing && landing.style.display === 'none') setDisplay(null, 'landing');
@@ -1350,18 +1342,20 @@
             gravarSessao(null);
             window.STOCKFLOW_SERVICE.getSessionProfile().then((session) => {
                 if (!session) return;
+                if (!['admin', 'operator'].includes(session.profile.role)) {
+                    window.location.replace('cliente.html');
+                    return;
+                }
                 currentUser = {
-                    tipo: ['admin', 'operator'].includes(session.profile.role) ? 'admin' : 'cliente',
+                    tipo: 'admin',
                     nome: session.profile.name,
                     usuario: session.user.email
                 };
                 gravarSessao(currentUser);
                 sincronizarPatrimoniosSupabase();
                 sincronizarEstoqueSupabase();
-                if (currentUser.tipo === 'admin') {
-                    const hash = window.location.hash ? window.location.hash.slice(1) : '';
-                    openApp(APP_SCREENS.includes(hash) ? hash : 'dashboard');
-                }
+                const hash = window.location.hash ? window.location.hash.slice(1) : '';
+                openApp(APP_SCREENS.includes(hash) ? hash : 'dashboard');
             }).catch((error) => {
                 currentUser = null;
                 gravarSessao(null);

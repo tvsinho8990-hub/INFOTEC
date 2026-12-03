@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Acesse seus patrimônios e movimentações no StockFlow.">
+    <title>Área do cliente | StockFlow</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/stockflow-theme.css">
+    <link rel="stylesheet" href="../assets/css/stockflow-app.css">
+</head>
+<body class="client-route">
+    <div>
+        <section id="client-login" aria-labelledby="client-login-heading">
+            <div class="login-wrapper">
+                <div class="login-card">
+                    <a class="login-logo" href="index.html" aria-label="StockFlow - página inicial">
+                        <span class="logo-mark">S</span>
+                        StockFlow
+                    </a>
+                    <h1 id="client-login-heading">Área do cliente</h1>
+                    <p>Entre para consultar os patrimônios sob sua responsabilidade e seu histórico de movimentações.</p>
+
+                    <form id="client-login-form" class="login-form">
+                        <div class="login-field">
+                            <label for="client-email">E-mail</label>
+                            <input id="client-email" name="email" type="email" autocomplete="username" required>
+                        </div>
+                        <div class="login-field">
+                            <label for="client-password">Senha</label>
+                            <input id="client-password" name="password" type="password" autocomplete="current-password" required>
+                        </div>
+                        <p id="client-login-message" class="login-error" role="alert" aria-live="assertive" hidden></p>
+                        <button id="client-login-submit" class="login-button" type="submit">Entrar</button>
+                    </form>
+
+                    <a class="login-back" href="index.html">Voltar à página inicial</a>
+                </div>
+            </div>
+        </section>
+
+        <section id="client-portal" aria-label="Portal do cliente">
+            <div class="client-layout">
+                <aside class="client-sidebar">
+                    <div class="logo">
+                        <span class="logo-mark">S</span>
+                        StockFlow
+                    </div>
+                    <div class="client-client-label">
+                        <small>CLIENTE</small>
+                        <strong id="client-name"></strong>
+                    </div>
+                    <nav aria-label="Navegação do cliente">
+                        <button class="client-menu active" type="button" data-client-view="overview">Visão geral</button>
+                        <button class="client-menu" type="button" data-client-view="assets">Meus patrimônios</button>
+                        <button class="client-menu" type="button" data-client-view="movements">Minhas movimentações</button>
+                    </nav>
+                    <button id="client-sign-out" class="client-logout" type="button">Sair da conta</button>
+                </aside>
+
+                <div class="client-main">
+                    <header class="client-top">
+                        <span id="client-view-title" class="client-top-title">Visão geral</span>
+                        <div class="client-top-actions">
+                            <span id="client-top-user" class="client-top-user"></span>
+                            <button id="client-refresh" class="secondary-button" type="button">Atualizar</button>
+                        </div>
+                    </header>
+
+                    <section id="client-overview" class="client-page active" aria-labelledby="client-welcome">
+                        <div class="client-welcome">
+                            <h1 id="client-welcome">Olá, <span id="client-welcome-name"></span>.</h1>
+                            <p>Acompanhe os patrimônios atualmente vinculados ao seu perfil.</p>
+                        </div>
+
+                        <div class="client-stats">
+                            <div class="client-stat">
+                                <small>Meus patrimônios</small>
+                                <strong id="client-assets-total">0</strong>
+                            </div>
+                            <div class="client-stat">
+                                <small>Em uso</small>
+                                <strong id="client-assets-in-use" class="blue">0</strong>
+                            </div>
+                            <div class="client-stat">
+                                <small>Em manutenção</small>
+                                <strong id="client-assets-maintenance" class="orange">0</strong>
+                            </div>
+                        </div>
+
+                        <div id="client-data-message" class="client-info client-data-message" role="status" aria-live="polite" hidden>
+                            <strong id="client-data-message-title"></strong>
+                            <p id="client-data-message-text"></p>
+                        </div>
+
+                        <div class="content-box">
+                            <div class="box-header">
+                                <h3>Patrimônios sob sua responsabilidade</h3>
+                                <button class="secondary-button" type="button" data-client-view="assets">Ver todos</button>
+                            </div>
+                            <div class="client-table-wrap">
+                                <table class="table">
+                                    <thead>
+                                        <tr><th>Patrimônio</th><th>Descrição</th><th>Categoria</th><th>Status</th></tr>
+                                    </thead>
+                                    <tbody id="client-overview-assets"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="client-assets" class="client-page" aria-labelledby="client-assets-heading">
+                        <div class="client-welcome">
+                            <h1 id="client-assets-heading">Meus patrimônios</h1>
+                            <p>Lista dos bens atualmente sob sua responsabilidade.</p>
+                        </div>
+                        <div class="content-box">
+                            <div class="client-table-wrap">
+                                <table class="table">
+                                    <thead>
+                                        <tr><th>Patrimônio</th><th>Descrição</th><th>Categoria</th><th>Status</th><th>Conservação</th><th>Cadastro</th></tr>
+                                    </thead>
+                                    <tbody id="client-assets-list"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="client-movements" class="client-page" aria-labelledby="client-movements-heading">
+                        <div class="client-welcome">
+                            <h1 id="client-movements-heading">Minhas movimentações</h1>
+                            <p>Histórico de movimentações que envolvem seu perfil.</p>
+                        </div>
+                        <div class="content-box">
+                            <div class="client-table-wrap">
+                                <table class="table">
+                                    <thead>
+                                        <tr><th>Data</th><th>Patrimônio</th><th>Movimentação</th></tr>
+                                    </thead>
+                                    <tbody id="client-movements-list"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/supabase-config.js"></script>
+    <script src="../assets/js/supabase-client.js"></script>
+    <script src="../assets/js/supabase-service.js"></script>
+    <script src="../assets/js/client-portal.js"></script>
+</body>
+</html>
