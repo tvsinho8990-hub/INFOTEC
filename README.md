@@ -83,14 +83,22 @@ O sistema tem quatro frentes, todas ligadas ao mesmo banco no Supabase:
    do site (`index.html`) redireciona para ele.
 2. **Painel StockFlow** (`pages/index.html`): o funcionário faz login e gerencia
    o dia a dia:
-   - **Patrimônio:** cadastro e edição de bens.
+   - **Patrimônio:** cadastro, edição, exclusão (só de bens sem histórico) e pesquisa.
    - **Cautela, transferência e devolução:** registra quem está com cada bem.
-   - **Manutenção e baixa:** acompanha consertos e retira bens de uso.
+   - **Manutenção:** encaminha o bem, acompanha o andamento (Em espera → Em
+     manutenção → Concluído) e, ao concluir, devolve o bem ao status e ao
+     responsável anteriores. Uma só manutenção aberta por bem.
+   - **Baixa:** retira bens de uso sem apagar o histórico.
    - **Estoque:** entradas, saídas, histórico e alerta de estoque mínimo.
    - **Auditoria:** cada operação importante fica registrada em `audit_logs`.
    - **Caixa de entrada comercial:** pedidos recebidos pelo formulário de contato.
+   - **Suporte:** o administrador vê os chamados dos clientes e muda o status
+     (Aceita, Recusada, Em andamento, Concluída).
+   - **Usuários:** o administrador cria contas com senha provisória, define a
+     função, reseta senhas e desativa usuários.
 3. **Área do cliente** (`pages/cliente.html`): o cliente faz login e vê apenas
-   os patrimônios e movimentações ligados a ele.
+   os patrimônios e movimentações ligados a ele. Também abre chamados de
+   suporte e acompanha o status de cada um.
 4. **Suporte e contato** (`pages/Indexsup.html` e `pages/infotec-contato.html`):
    formulários públicos, sem login. O suporte gera um número de protocolo e
    aceita anexos, guardados em um bucket privado.
@@ -155,6 +163,7 @@ INFOTEC/
 │       ├── app.js                # painel administrativo
 │       ├── client-portal.js      # área do cliente
 │       ├── password-change.js    # troca de senha obrigatória no primeiro acesso
+│       ├── support-admin.js      # tela de chamados de suporte do administrador
 │       ├── support.js            # formulário de suporte
 │       └── infotec-contact.js    # formulário de contato comercial
 ├── docs/                         # documentação e guia do Supabase
@@ -166,6 +175,7 @@ INFOTEC/
 │   ├── forms.test.cjs            # testes unitários dos formulários
 │   ├── regras.test.cjs           # testes unitários das regras de negócio
 │   ├── senha.test.cjs            # testes unitários da troca de senha
+│   ├── patrimonio-manutencao.test.cjs # edição de patrimônios e manutenção
 │   └── integration/              # testes de integração com o Supabase real
 └── index.html                    # redireciona para o site institucional
 ```
@@ -187,7 +197,7 @@ INFOTEC/
 
 ```bash
 # Unitários (18 testes, rodam também no GitHub Actions)
-node --test tests/forms.test.cjs tests/regras.test.cjs tests/senha.test.cjs
+node --test tests/forms.test.cjs tests/regras.test.cjs tests/senha.test.cjs tests/patrimonio-manutencao.test.cjs
 
 # Integração com o Supabase real (contas de teste nas variáveis de ambiente)
 node --test tests/integration/supabase.integration.test.cjs
@@ -237,6 +247,12 @@ npx supabase login
 npx supabase link --project-ref jnwjhnxvrixhybrnkumb
 npx supabase db push --remote
 ```
+
+Sem a CLI, abra o **SQL Editor** do Supabase e rode cada arquivo de
+`supabase/migrations/` **em ordem de nome** (de `2026112801_...` até
+`2026120503_...`). No fim, rode `notify pgrst, 'reload schema';`. Se aparecer
+"Estrutura de manutenção não encontrada no Supabase", falta aplicar a
+`2026120501_asset_maintenances.sql`.
 
 Guia completo: [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
 
