@@ -160,7 +160,7 @@ O histórico do Git comprova cada etapa.
 | **Sprint 1 · Planejamento** | set/2026 (02 a 18) | Fundação | Identidade, problema, público-alvo, requisitos, protótipo no Figma, criação do repositório. |
 | **Sprint 2 · MVP visual (N1)** | set/2026 (25) | Aplicação navegável | Código estrutural do StockFlow, páginas INFOTEC, contato, suporte, documentação institucional, portal do cliente com dados simulados (LocalStorage). |
 | **Sprint 3 · Módulos** | nov/2026 (27) | Funcionalidades | Gestão de produtos, entradas e saídas, alertas de estoque mínimo, histórico, indicadores no dashboard, validação, acessibilidade e responsividade. |
-| **Sprint 4 · Produto funcional (N2)** | 30/nov a 04/dez/2026 | Banco, autenticação e deploy | Integração com Supabase (PostgreSQL, Auth, Storage), RLS, triggers, caixa de entrada comercial, perfil automático no cadastro, erros em português, gestão de usuários e funções, pesquisa de patrimônios, segurança de perfis, senha provisória com troca obrigatória, **módulo de manutenção e edição/exclusão de patrimônios** (Macsuel), **central de suporte na área do cliente e painel de chamados do administrador** (Yasmin), testes de regras e de integração, deploy na Vercel. |
+| **Sprint 4 · Produto funcional (N2)** | 30/nov a 04/dez/2026 | Banco, autenticação e deploy | Integração com Supabase (PostgreSQL, Auth, Storage), RLS, triggers, caixa de entrada comercial, perfil automático no cadastro, erros em português, gestão de usuários e funções, pesquisa de patrimônios, segurança de perfis, senha provisória com troca obrigatória, **módulo de manutenção e edição/exclusão de patrimônios** (Macsuel), **central de suporte na área do cliente e painel de chamados do administrador** (Yasmin), **tela de filtros de equipamentos** e **chamados completos** (telefone, patrimônio, impacto, prazo, observação e histórico) trazidos da versão SQLite da `main`, testes de regras e de integração, deploy na Vercel. |
 
 ## 7. Requisitos funcionais
 
@@ -381,6 +381,7 @@ O banco está versionado em migrations:
 | [`2026120501_asset_maintenances.sql`](../supabase/migrations/2026120501_asset_maintenances.sql) | Tabela `asset_maintenances`, enum `maintenance_status`, funções `open_asset_maintenance()` e `update_asset_maintenance_status()`, proteção do status "Manutenção" e uma única manutenção aberta por patrimônio |
 | [`2026120502_rename_asset_condition_ruim.sql`](../supabase/migrations/2026120502_rename_asset_condition_ruim.sql) | Estado de conservação "Necessita manutenção" passa a se chamar "Ruim" |
 | [`2026120503_support_requests_portal.sql`](../supabase/migrations/2026120503_support_requests_portal.sql) | Status do painel de suporte (Aceita, Recusada, Concluída) e trigger que vincula o chamado ao cliente logado (`requester_id`) |
+| [`2026120504_support_ticket_details.sql`](../supabase/migrations/2026120504_support_ticket_details.sql) | Detalhes do chamado (telefone, ramal, forma de contato, patrimônio, impacto, prazo, observação, responsável), tabela `support_request_history` e triggers do histórico |
 
 Os dados de demonstração estão em [`supabase/seed.sql`](../supabase/seed.sql).
 Os scripts de verificação são [`verify.sql`](../supabase/verify.sql),
@@ -401,7 +402,9 @@ erDiagram
     STOCK_CATEGORIES ||--o{ STOCK_ITEMS : "classifica"
     STOCK_ITEMS ||--o{ STOCK_MOVEMENTS : "histórico"
     PROFILES ||--o{ STOCK_MOVEMENTS : "registrado por"
-    PROFILES ||--o{ SUPPORT_REQUESTS : "solicitante (opcional)"
+    PROFILES ||--o{ SUPPORT_REQUESTS : "solicitante (opcional) / atendente"
+    SUPPORT_REQUESTS ||--o{ SUPPORT_REQUEST_HISTORY : "histórico"
+    PROFILES ||--o{ SUPPORT_REQUEST_HISTORY : "alterado por"
     PROFILES ||--o{ AUDIT_LOGS : "autor"
 
     PROFILES {
@@ -483,6 +486,20 @@ erDiagram
         text attachment_name
         request_status status
         uuid requester_id FK
+        text phone
+        text asset_code "tombo relacionado"
+        text impact
+        date due_date "prazo"
+        text staff_note "observação da equipe"
+        uuid assignee_id FK
+    }
+    SUPPORT_REQUEST_HISTORY {
+        uuid id PK
+        uuid request_id FK
+        request_status status
+        text note
+        date due_date
+        uuid changed_by FK
     }
     CONTACT_REQUESTS {
         uuid id PK
@@ -530,6 +547,9 @@ erDiagram
 | `update_asset_maintenance_status()` (RPC) | ao mudar o andamento | Ao concluir, devolve o bem ao status e responsável anteriores, preservando o histórico | RN08, RN10 |
 | `assets_protect_maintenance_status` | antes de alterar `assets` | Impede mudar à mão o status de um bem em manutenção | RN05 |
 | `support_requests_set_requester` | antes de inserir em `support_requests` | Grava `requester_id = auth.uid()` para o cliente ver o próprio chamado | RNF04 |
+| `support_requests_protect_staff_fields` | antes de inserir em `support_requests` | Cliente não consegue preencher prazo, observação nem atendente | RNF04 |
+| `support_requests_set_assignee` | antes de alterar `support_requests` | Quem da equipe atualiza o chamado vira o atendente | — |
+| `support_requests_history` → `log_support_request_history()` | depois de inserir ou alterar | Grava no histórico a abertura e cada mudança de status, prazo ou observação | RN10 |
 
 ### 15.4 Integridade
 
@@ -567,7 +587,8 @@ chamada passa por [`assets/js/supabase-service.js`](../assets/js/supabase-servic
 | `createSupportRequest` / `createContactRequest` | `POST /rest/v1/support_requests` / `contact_requests` |
 | `uploadSupportAttachment` | `POST /storage/v1/object/support-attachments/...` |
 | `listMySupportRequests` / `listSupportRequestsForStaff` | `GET /rest/v1/support_requests` (a RLS filtra o que cada um vê) |
-| `updateSupportRequestStatus` | `PATCH /rest/v1/support_requests?id=eq...` |
+| `updateSupportRequest` (status, prazo, observação) | `PATCH /rest/v1/support_requests?id=eq...` |
+| Histórico do chamado | `GET /rest/v1/support_requests?select=...,support_request_history(...)` (embutido) |
 
 Toda requisição leva a chave pública (`apikey`) e, quando há login, o token
 JWT do usuário (`Authorization: Bearer ...`). O PostgreSQL aplica a RLS com
@@ -583,7 +604,7 @@ base nesse token.
 | Manutenções (`asset_maintenances`) | ✅ encaminhar | ✅ tela "Manutenção" com filtros e histórico | ✅ andamento: Em espera → Em manutenção → Concluído | — (histórico preservado, RN10) |
 | Movimentações de patrimônio | ✅ | ✅ | — (RN10) | — (RN10) |
 | Usuários e perfis (`profiles`) | ✅ pelo painel (admin) | ✅ | ✅ função e status, pelo painel (admin) | Desativação (`active = false`), que bloqueia o acesso e preserva o histórico (RN10) |
-| Suporte (`support_requests`) | ✅ cliente logado, com anexo | ✅ cliente vê os próprios; equipe vê todos | ✅ status pela equipe (Aceita, Recusada, Em andamento, Concluída) | — |
+| Suporte (`support_requests`) | ✅ cliente logado, com telefone, patrimônio relacionado e impacto | ✅ cliente vê os próprios, com prazo, retorno da equipe e histórico; equipe vê todos, com filtro por status | ✅ equipe: status (Aceita, Recusada, Em andamento, Concluída), prazo e observação; histórico gravado pelo banco | — (histórico preservado, RN10) |
 | Contato comercial (`contact_requests`) | ✅ (público) | ✅ (equipe) | ✅ status (equipe) | — |
 
 O CRUD completo, com as quatro operações na interface e no banco, está no
@@ -707,7 +728,7 @@ Erros inesperados são capturados globalmente (`error` e
 
 ## 21. Testes
 
-### 21.1 Testes automatizados (unitários): 23 testes
+### 21.1 Testes automatizados (unitários): 28 testes
 
 Usam o test runner nativo do Node.js (`node:test`) e rodam automaticamente no
 **GitHub Actions** a cada push
@@ -735,6 +756,11 @@ Usam o test runner nativo do Node.js (`node:test`) e rodam automaticamente no
 | Pesquisa vazia devolve todos | RF11 |
 | Saída maior que o saldo é recusada | RN11 |
 | Só é possível cautelar patrimônio disponível | RN05 |
+| Filtros: separa disponíveis, cautelados e em manutenção | Tela de filtros |
+| Filtros: sem filtro devolve todos, inclusive baixados | Tela de filtros |
+| Filtros: tombo completo, só os números ou sem hífen | Tela de filtros / RF11 |
+| Filtros: usuário por nome (sem acento) ou matrícula | Tela de filtros / RF08 |
+| Filtros: critérios combinados | Tela de filtros |
 
 [`tests/senha.test.cjs`](../tests/senha.test.cjs), troca de senha obrigatória:
 
@@ -760,7 +786,7 @@ Usam o test runner nativo do Node.js (`node:test`) e rodam automaticamente no
 node --test tests/forms.test.cjs tests/regras.test.cjs tests/senha.test.cjs tests/patrimonio-manutencao.test.cjs
 ```
 
-Resultado em 04/12/2026: **23 aprovados, 0 falhas.**
+Resultado em 04/12/2026: **28 aprovados, 0 falhas.**
 
 ### 21.2 Testes de integração (front-end + API + banco)
 
@@ -910,7 +936,7 @@ npx supabase link --project-ref jnwjhnxvrixhybrnkumb
 npx supabase db push --remote
 ```
 
-Sem a CLI, rode as migrations **em ordem** no SQL Editor do Supabase (da `2026112801` até a `2026120503`) e finalize com `notify pgrst, 'reload schema';`.
+Sem a CLI, rode as migrations **em ordem** no SQL Editor do Supabase (da `2026112801` até a `2026120504`) e finalize com `notify pgrst, 'reload schema';`.
 
 O guia completo está em [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
 
@@ -925,10 +951,10 @@ O guia completo está em [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
 | RF05 Data e responsável da cautela | ✅ | `movement_date`, `registered_by` |
 | RF06 Devolução | ✅ | Ação "Devolução" |
 | RF07 Transferência | ✅ | Ação "Transferência" |
-| RF08 Bens por usuário | ✅ | Tela de usuários (contagem) e área do cliente |
+| RF08 Bens por usuário | ✅ | Tela Filtros (campo "Usuário responsável"), tela de usuários (contagem) e área do cliente |
 | RF09 Situação do bem | ✅ | `assets.status` |
 | RF10 Histórico | ✅ | `asset_movements`, `stock_movements`, `audit_logs` |
-| RF11 Pesquisar bens | ✅ | Campo de pesquisa em Patrimônios (`filtrarPatrimonios`) |
+| RF11 Pesquisar bens | ✅ | Pesquisa em Patrimônios (`filtrarPatrimonios`) e tela **Filtros** por situação, tombo, usuário e categoria (`filtrarEquipamentos`) |
 | RF12 Estoque baixo | ✅ | Indicador "Estoque baixo" no estoque e no dashboard |
 | RF13 Painel | ✅ | Dashboard |
 | RNF01 Navegadores | ✅ | Aplicação web padrão |
@@ -942,7 +968,8 @@ O guia completo está em [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
 | RN01 a RN11 | ✅ | Constraints e triggers (seção 15) |
 | RN12 Estoque baixo (abaixo ou igual ao mínimo) | ✅ | `estaComEstoqueBaixo` (`<=`), testado em `regras.test.cjs` |
 | Manutenção de patrimônios | ✅ | Tela "Manutenção", `asset_maintenances`, testado em `patrimonio-manutencao.test.cjs` |
-| Central de suporte | ✅ | Área do cliente (abrir e acompanhar chamados) + tela "Suporte" do administrador (`support-admin.js`) |
+| Central de suporte | ✅ | Área do cliente (abrir e acompanhar chamados, com histórico) + tela "Suporte" do administrador com modal "Atender" (`support-admin.js`) |
+| Tela de filtros de equipamentos | ✅ | Menu Patrimônio → Filtros; cards do dashboard abrem a tela já filtrada |
 
 ## 24. Decisões de projeto e evolução futura
 

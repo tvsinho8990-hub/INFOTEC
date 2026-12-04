@@ -84,6 +84,9 @@ O sistema tem quatro frentes, todas ligadas ao mesmo banco no Supabase:
 2. **Painel StockFlow** (`pages/index.html`): o funcionário faz login e gerencia
    o dia a dia:
    - **Patrimônio:** cadastro, edição, exclusão (só de bens sem histórico) e pesquisa.
+   - **Filtros:** tela que separa equipamentos disponíveis, cautelados e em
+     manutenção, com busca por tombo, por usuário responsável (nome ou
+     matrícula) e por categoria. Os cards do dashboard abrem essa tela.
    - **Cautela, transferência e devolução:** registra quem está com cada bem.
    - **Manutenção:** encaminha o bem, acompanha o andamento (Em espera → Em
      manutenção → Concluído) e, ao concluir, devolve o bem ao status e ao
@@ -92,13 +95,15 @@ O sistema tem quatro frentes, todas ligadas ao mesmo banco no Supabase:
    - **Estoque:** entradas, saídas, histórico e alerta de estoque mínimo.
    - **Auditoria:** cada operação importante fica registrada em `audit_logs`.
    - **Caixa de entrada comercial:** pedidos recebidos pelo formulário de contato.
-   - **Suporte:** o administrador vê os chamados dos clientes e muda o status
-     (Aceita, Recusada, Em andamento, Concluída).
+   - **Suporte:** o administrador atende os chamados dos clientes: status
+     (Aceita, Recusada, Em andamento, Concluída), prazo e observação, com
+     histórico de cada mudança.
    - **Usuários:** o administrador cria contas com senha provisória, define a
      função, reseta senhas e desativa usuários.
 3. **Área do cliente** (`pages/cliente.html`): o cliente faz login e vê apenas
    os patrimônios e movimentações ligados a ele. Também abre chamados de
-   suporte e acompanha o status de cada um.
+   suporte (com telefone, patrimônio relacionado e impacto) e acompanha o
+   status, o prazo e o retorno da equipe.
 4. **Suporte e contato** (`pages/Indexsup.html` e `pages/infotec-contato.html`):
    formulários públicos, sem login. O suporte gera um número de protocolo e
    aceita anexos, guardados em um bucket privado.
@@ -250,7 +255,7 @@ npx supabase db push --remote
 
 Sem a CLI, abra o **SQL Editor** do Supabase e rode cada arquivo de
 `supabase/migrations/` **em ordem de nome** (de `2026112801_...` até
-`2026120503_...`). No fim, rode `notify pgrst, 'reload schema';`. Se aparecer
+`2026120504_...`). No fim, rode `notify pgrst, 'reload schema';`. Se aparecer
 "Estrutura de manutenção não encontrada no Supabase", falta aplicar a
 `2026120501_asset_maintenances.sql`.
 
