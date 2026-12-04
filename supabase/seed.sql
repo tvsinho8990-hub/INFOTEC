@@ -42,7 +42,7 @@ from public.asset_categories where name = 'Equipamentos'
 on conflict (code) do nothing;
 
 insert into public.assets (code, description, category_id, status, condition, registered_at)
-select 'PT-0004', 'Computador Desktop', id, 'Manutenção', 'Necessita manutenção', '2026-08-25'
+select 'PT-0004', 'Computador Desktop', id, 'Manutenção', 'Ruim', '2026-08-25'
 from public.asset_categories where name = 'Informática'
 on conflict (code) do nothing;
 

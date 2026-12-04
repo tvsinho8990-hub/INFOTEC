@@ -467,6 +467,12 @@
         Novo patrimônio
     </button>
 
+    <button class="menu-button"
+            data-screen="manutencoes"
+            onclick="navigate('manutencoes')">
+        Manutenção
+    </button>
+
 
     <div class="menu-label">
         Pessoas
@@ -668,6 +674,21 @@
 
             </div>
 
+
+            <div class="module"
+                 onclick="navigate('manutencoes')">
+
+                <span class="module-number">07</span>
+
+                <h3>Manutenção</h3>
+
+                <p>
+                    Acompanhe solicitações, andamentos
+                    e histórico de manutenções.
+                </p>
+
+            </div>
+
         </div>
 
     </section>
@@ -717,6 +738,7 @@
                         <th>Categoria</th>
                         <th>Responsável</th>
                         <th>Status</th>
+                        <th>Ações</th>
                     </tr>
 
                 </thead>
@@ -877,7 +899,7 @@
                         </option>
 
                         <option>
-                            Necessita manutenção
+                            Ruim
                         </option>
 
                     </select>
@@ -918,6 +940,96 @@
             </div>
 
         </form>
+
+    </section>
+
+
+    <!-- MANUTENÇÃO -->
+
+    <section class="page" id="manutencoes">
+
+        <div class="page-header">
+
+            <div>
+                <h1>Manutenção</h1>
+                <p>Gerencie solicitações, andamentos e histórico de manutenções dos patrimônios.</p>
+            </div>
+
+            <button class="action-button"
+                    onclick="navigate('patrimonios')">
+                Encaminhar patrimônio
+            </button>
+
+        </div>
+
+
+        <div class="stats">
+
+            <div class="stat-card">
+                <small>Total de registros</small>
+                <strong id="manutencaoTotal">0</strong>
+            </div>
+
+            <div class="stat-card">
+                <small>Em espera</small>
+                <strong id="manutencaoEspera" class="blue">0</strong>
+            </div>
+
+            <div class="stat-card">
+                <small>Em manutenção</small>
+                <strong id="manutencaoAndamento" class="orange">0</strong>
+            </div>
+
+            <div class="stat-card">
+                <small>Concluídas</small>
+                <strong id="manutencaoConcluidas" class="green">0</strong>
+            </div>
+
+        </div>
+
+
+        <div class="alert" id="manutencaoAlert"></div>
+
+
+        <div class="content-box">
+
+            <div class="box-header box-header-wrap">
+                <h3>Solicitações e histórico de manutenções</h3>
+                <div class="maintenance-filters">
+                    <select id="filtroStatusManutencao" aria-label="Filtrar por status da manutenção">
+                        <option value="todas">Todos os status</option>
+                        <option value="abertas">Em aberto</option>
+                        <option value="Em espera">Em espera</option>
+                        <option value="Em manutenção">Em manutenção</option>
+                        <option value="Concluído">Concluído</option>
+                    </select>
+                    <input id="filtroBuscaManutencao" type="search" placeholder="Buscar tombo ou equipamento..." aria-label="Buscar manutenção por tombo ou equipamento">
+                </div>
+            </div>
+
+            <table class="table">
+
+                <thead>
+                    <tr>
+                        <th>Tombo</th>
+                        <th>Equipamento</th>
+                        <th>Categoria</th>
+                        <th>Status da manutenção</th>
+                        <th>Abertura</th>
+                        <th>Conclusão</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+
+                <tbody id="manutencaoTable">
+                    <tr>
+                        <td colspan="7" style="text-align:center;color:#68778d">Nenhuma solicitação registrada.</td>
+                    </tr>
+                </tbody>
+
+            </table>
+
+        </div>
 
     </section>
 
@@ -1409,10 +1521,227 @@
 
 </div>
 
+    <!-- MODAL: EDITAR PATRIMÔNIO -->
+    <div class="sf-modal" id="modalEditarPatrimonio" role="dialog" aria-modal="true" aria-labelledby="tituloModalEditarPatrimonio" hidden>
+        <div class="sf-modal-backdrop" data-close-modal="modalEditarPatrimonio"></div>
+        <div class="sf-modal-dialog">
+            <div class="sf-modal-header">
+                <div>
+                    <h2 id="tituloModalEditarPatrimonio">Editar patrimônio</h2>
+                    <p>Atualize as informações do equipamento selecionado.</p>
+                </div>
+                <button type="button" class="sf-modal-close" data-close-modal="modalEditarPatrimonio" aria-label="Fechar janela">×</button>
+            </div>
+            <form id="formEditarPatrimonio" novalidate>
+                <input type="hidden" id="editPatrimonioId">
+                <input type="hidden" id="editPatrimonioCodigoOriginal">
+                <div class="sf-modal-body">
+                    <div class="alert js-modal-alert" id="editPatrimonioAlert" role="alert"></div>
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="editPatrimonioCodigo">Número do patrimônio (tombo)</label>
+                            <input id="editPatrimonioCodigo" type="text" pattern="PT-[0-9]{4}" maxlength="7" title="Use o formato PT-0000" required>
+                        </div>
+                        <div class="field">
+                            <label for="editPatrimonioCategoria">Categoria</label>
+                            <select id="editPatrimonioCategoria" required>
+                                <option value="">Selecione</option>
+                                <option>Informática</option>
+                                <option>Mobiliário</option>
+                                <option>Equipamentos</option>
+                                <option>Veículos</option>
+                            </select>
+                        </div>
+                        <div class="field full">
+                            <label for="editPatrimonioDescricao">Descrição do equipamento</label>
+                            <input id="editPatrimonioDescricao" type="text" minlength="3" maxlength="150" required>
+                        </div>
+                        <div class="field">
+                            <label for="editPatrimonioConservacao">Estado de conservação</label>
+                            <select id="editPatrimonioConservacao" required>
+                                <option>Bom</option>
+                                <option>Regular</option>
+                                <option>Ruim</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="editPatrimonioDataCadastro">Data de cadastro</label>
+                            <input id="editPatrimonioDataCadastro" type="date" required>
+                        </div>
+                        <div class="field">
+                            <label for="editPatrimonioResponsavel">Responsável</label>
+                            <select id="editPatrimonioResponsavel"></select>
+                        </div>
+                        <div class="field">
+                            <label for="editPatrimonioStatus">Status do patrimônio</label>
+                            <select id="editPatrimonioStatus" required>
+                                <option value="Disponível">Disponível</option>
+                                <option value="Cautelado">Cautelado</option>
+                                <option value="Manutenção">Manutenção</option>
+                                <option value="Baixado">Baixado</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="sf-inline-notice" id="editPatrimonioStatusAviso" hidden></div>
+                </div>
+                <div class="sf-modal-footer">
+                    <button type="button" class="cancel-button" data-close-modal="modalEditarPatrimonio">Cancelar</button>
+                    <button type="submit" class="action-button" id="btnSalvarEdicaoPatrimonio">Salvar alterações</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
-<!-- =========================
-     LOGIN CLIENTE
-========================= -->
+    <!-- MODAL: ENCAMINHAR PARA MANUTENÇÃO -->
+    <div class="sf-modal" id="modalNovaManutencao" role="dialog" aria-modal="true" aria-labelledby="tituloModalNovaManutencao" hidden>
+        <div class="sf-modal-backdrop" data-close-modal="modalNovaManutencao"></div>
+        <div class="sf-modal-dialog">
+            <div class="sf-modal-header">
+                <div>
+                    <h2 id="tituloModalNovaManutencao">Encaminhar para manutenção</h2>
+                    <p>Registre o problema apresentado para abrir a solicitação de manutenção.</p>
+                </div>
+                <button type="button" class="sf-modal-close" data-close-modal="modalNovaManutencao" aria-label="Fechar janela">×</button>
+            </div>
+            <form id="formNovaManutencao" novalidate>
+                <input type="hidden" id="mntNovoAssetId">
+                <input type="hidden" id="mntNovoAssetCode">
+                <div class="sf-modal-body">
+                    <div class="alert js-modal-alert" id="novaManutencaoAlert" role="alert"></div>
+                    <div class="sf-section-label">Informações do equipamento</div>
+                    <div class="sf-detail-grid">
+                        <div class="sf-detail-item">
+                            <small>Número de tombo</small>
+                            <strong id="mntNovoTombo">—</strong>
+                        </div>
+                        <div class="sf-detail-item">
+                            <small>Status atual</small>
+                            <div id="mntNovoStatusAtual">—</div>
+                        </div>
+                        <div class="sf-detail-item sf-detail-full">
+                            <small>Equipamento e características</small>
+                            <strong id="mntNovoDescricao">—</strong>
+                            <span id="mntNovoCategoriaConservacao" class="sf-detail-sub">—</span>
+                        </div>
+                        <div class="sf-detail-item sf-detail-full">
+                            <small>Setor / Responsável atual</small>
+                            <strong id="mntNovoResponsavelSetor">—</strong>
+                        </div>
+                    </div>
+
+                    <div class="sf-section-label" style="margin-top:20px">Informações da manutenção</div>
+                    <div class="form-grid">
+                        <div class="field full">
+                            <label for="mntNovoProblema">Descrição do problema</label>
+                            <textarea id="mntNovoProblema" rows="4" minlength="3" maxlength="1000" placeholder="Descreva defeitos, falhas técnicas ou motivos que levaram o equipamento à manutenção..." required></textarea>
+                        </div>
+                        <div class="field">
+                            <label for="mntNovoStatusInicial">Status inicial</label>
+                            <input id="mntNovoStatusInicial" type="text" value="Em espera" readonly>
+                        </div>
+                        <div class="field">
+                            <label for="mntNovoDataAbertura">Data de abertura</label>
+                            <input id="mntNovoDataAbertura" type="date" required>
+                        </div>
+                    </div>
+                    <div class="sf-inline-notice" id="mntNovoAvisoStatus"></div>
+                </div>
+                <div class="sf-modal-footer">
+                    <button type="button" class="cancel-button" data-close-modal="modalNovaManutencao">Cancelar</button>
+                    <button type="submit" class="action-button" id="btnConfirmarManutencao">Confirmar encaminhamento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: DETALHES DA MANUTENÇÃO -->
+    <div class="sf-modal" id="modalDetalhesManutencao" role="dialog" aria-modal="true" aria-labelledby="tituloModalDetalhesManutencao" hidden>
+        <div class="sf-modal-backdrop" data-close-modal="modalDetalhesManutencao"></div>
+        <div class="sf-modal-dialog sf-modal-dialog-lg">
+            <div class="sf-modal-header">
+                <div>
+                    <h2 id="tituloModalDetalhesManutencao">Detalhes da manutenção</h2>
+                    <p id="mntDetalheSubtitulo">Acompanhe o equipamento, o problema relatado e o andamento.</p>
+                </div>
+                <button type="button" class="sf-modal-close" data-close-modal="modalDetalhesManutencao" aria-label="Fechar janela">×</button>
+            </div>
+            <div class="sf-modal-body">
+                <div class="alert js-modal-alert" id="detalhesManutencaoAlert" role="alert"></div>
+                <input type="hidden" id="mntDetalheId">
+
+                <div class="sf-section-label">Dados do patrimônio</div>
+                <div class="sf-detail-grid">
+                    <div class="sf-detail-item">
+                        <small>Número de tombo</small>
+                        <strong id="mntDetalheTombo">—</strong>
+                    </div>
+                    <div class="sf-detail-item">
+                        <small>Categoria</small>
+                        <strong id="mntDetalheCategoria">—</strong>
+                    </div>
+                    <div class="sf-detail-item sf-detail-full">
+                        <small>Equipamento / descrição</small>
+                        <strong id="mntDetalheDescricao">—</strong>
+                        <span id="mntDetalheConservacao" class="sf-detail-sub">—</span>
+                    </div>
+                    <div class="sf-detail-item sf-detail-full">
+                        <small>Setor / responsável</small>
+                        <strong id="mntDetalheResponsavelSetor">—</strong>
+                    </div>
+                </div>
+
+                <div class="sf-section-label" style="margin-top:20px">Dados da manutenção</div>
+                <div class="sf-detail-grid">
+                    <div class="sf-detail-item">
+                        <small>Status atual da manutenção</small>
+                        <div id="mntDetalheStatusAtual">—</div>
+                    </div>
+                    <div class="sf-detail-item">
+                        <small>Status anterior do patrimônio</small>
+                        <div id="mntDetalheStatusAnterior">—</div>
+                    </div>
+                    <div class="sf-detail-item">
+                        <small>Data de abertura</small>
+                        <strong id="mntDetalheDataAbertura">—</strong>
+                    </div>
+                    <div class="sf-detail-item">
+                        <small>Data de conclusão</small>
+                        <strong id="mntDetalheDataConclusao">—</strong>
+                    </div>
+                    <div class="sf-detail-item sf-detail-full">
+                        <small>Descrição do problema</small>
+                        <div class="sf-problem-box" id="mntDetalheProblema">—</div>
+                    </div>
+                </div>
+
+                <div id="mntDetalheAtualizarBox" style="margin-top:20px">
+                    <div class="sf-section-label">Atualizar andamento</div>
+                    <div class="sf-status-update-bar">
+                        <div class="field" style="flex:1">
+                            <label for="mntDetalheNovoStatus">Novo status da manutenção</label>
+                            <select id="mntDetalheNovoStatus">
+                                <option value="Em espera">Em espera</option>
+                                <option value="Em manutenção">Em manutenção</option>
+                                <option value="Concluído">Concluído</option>
+                            </select>
+                        </div>
+                        <button type="button" class="action-button" id="btnAtualizarStatusManutencao">Atualizar status</button>
+                    </div>
+                    <div class="sf-inline-notice" id="mntDetalheStatusHint"></div>
+                </div>
+
+                <div style="margin-top:22px">
+                    <div class="sf-section-label">Histórico de manutenções deste patrimônio</div>
+                    <div id="mntDetalheHistorico" class="sf-history-list"></div>
+                </div>
+            </div>
+            <div class="sf-modal-footer">
+                <button type="button" class="cancel-button" data-close-modal="modalDetalhesManutencao">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+</div>
 
 <div id="client-login">
 

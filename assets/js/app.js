@@ -11,9 +11,12 @@
     const SESSION_KEY = 'stockflowSession';
     const REGISTRADO_POR = 'Administrador';
     const SEM_RESPONSAVEL = '—';
-    const CONSERVACOES = ['Bom', 'Regular', 'Necessita manutenção'];
+    const CONSERVACOES = ['Bom', 'Regular', 'Ruim'];
+    const CATEGORIAS_PATRIMONIO = ['Informática', 'Mobiliário', 'Equipamentos', 'Veículos'];
+    const STATUS_PATRIMONIO = ['Disponível', 'Cautelado', 'Manutenção', 'Baixado'];
+    const STATUS_MANUTENCAO = ['Em espera', 'Em manutenção', 'Concluído'];
     const ACOES = ['Cautela', 'Transferência', 'Devolução', 'Manutenção', 'Baixa'];
-    const APP_SCREENS = ['dashboard', 'patrimonios', 'cadastro-patrimonio', 'usuarios', 'cadastro-usuario', 'estoque', 'movimentacoes', 'solicitacoes-contato'];
+    const APP_SCREENS = ['dashboard', 'patrimonios', 'cadastro-patrimonio', 'manutencoes', 'usuarios', 'cadastro-usuario', 'estoque', 'movimentacoes', 'solicitacoes-contato'];
 
     const DEFAULT_STATE = window.STOCKFLOW_DEFAULT_STATE;
 
@@ -47,6 +50,20 @@
                 .every((key) => Array.isArray(saved[key]));
     }
 
+    function normalizeState(state) {
+        if (!Array.isArray(state.manutencoes)) {
+            state.manutencoes = [];
+        }
+        state.patrimonios.forEach((item, index) => {
+            if (!item.id) item.id = item.codigo || `local-asset-${index + 1}`;
+            if (item.conservacao === 'Necessita manutenção') item.conservacao = 'Ruim';
+        });
+        state.manutencoes.forEach((item) => {
+            if (item.patrimonioConservacao === 'Necessita manutenção') item.patrimonioConservacao = 'Ruim';
+        });
+        return state;
+    }
+
     const RECOVERY_KEY = `${STORAGE_KEY}.recoveryBackup`;
     let storageRecoveryWarning = '';
     let storageWriteBlocked = false;
@@ -60,16 +77,16 @@
             storageWriteBlocked = true;
             storageRecoveryWarning = 'O navegador não permitiu acessar os dados salvos. A gravação foi bloqueada para proteger suas informações.';
             console.warn(storageRecoveryWarning, error);
-            return { ...clone(DEFAULT_STATE), version: STATE_VERSION };
+            return normalizeState({ ...clone(DEFAULT_STATE), version: STATE_VERSION });
         }
 
         if (raw === null) {
-            return { ...clone(DEFAULT_STATE), version: STATE_VERSION };
+            return normalizeState({ ...clone(DEFAULT_STATE), version: STATE_VERSION });
         }
 
         try {
             const saved = JSON.parse(raw);
-            if (estadoValido(saved)) return saved;
+            if (estadoValido(saved)) return normalizeState(saved);
         } catch (error) {
             console.warn('Estado local inválido:', error);
         }
@@ -90,7 +107,7 @@
             console.warn('Falha ao preservar os dados locais:', error);
         }
 
-        return { ...clone(DEFAULT_STATE), version: STATE_VERSION };
+        return normalizeState({ ...clone(DEFAULT_STATE), version: STATE_VERSION });
     }
 
     let appState = loadState();
@@ -106,11 +123,22 @@
                 window.STOCKFLOW_SERVICE.listProfiles()
             ]);
 
+            let maintenances = [];
+            if (typeof window.STOCKFLOW_SERVICE.listMaintenances === 'function') {
+                try {
+                    maintenances = await window.STOCKFLOW_SERVICE.listMaintenances();
+                } catch (maintError) {
+                    console.warn('Não foi possível carregar as manutenções do banco:', maintError);
+                }
+            }
+
             appState.patrimonios = assets.map((item) => ({
+                id: item.id,
                 codigo: item.code,
                 descricao: item.description,
                 categoria: item.asset_categories ? item.asset_categories.name : 'Informática',
                 responsavel: item.profiles ? item.profiles.name : SEM_RESPONSAVEL,
+                responsibleId: item.responsible_id || null,
                 status: item.status,
                 conservacao: item.condition,
                 dataCadastro: item.registered_at
@@ -132,6 +160,29 @@
                 funcao: item.role,
                 status: item.active ? 'Ativo' : 'Inativo'
             }));
+
+            appState.manutencoes = maintenances.map((item) => {
+                const asset = Array.isArray(item.assets) ? item.assets[0] : item.assets;
+                const prevResp = Array.isArray(item.previous_responsible) ? item.previous_responsible[0] : item.previous_responsible;
+                const currentResp = asset && (Array.isArray(asset.profiles) ? asset.profiles[0] : asset.profiles);
+                const resp = prevResp || currentResp;
+                const dept = resp && (Array.isArray(resp.departments) ? resp.departments[0] : resp.departments);
+                return {
+                    id: item.id,
+                    assetId: item.asset_id,
+                    patrimonioCodigo: asset ? asset.code : '',
+                    patrimonioDescricao: asset ? asset.description : '',
+                    patrimonioCategoria: asset && asset.asset_categories ? asset.asset_categories.name : 'Informática',
+                    patrimonioConservacao: asset ? asset.condition : 'Bom',
+                    responsavel: resp ? resp.name : SEM_RESPONSAVEL,
+                    departamento: dept ? dept.name : '—',
+                    statusAnterior: item.previous_status,
+                    problema: item.problem_description,
+                    status: item.status,
+                    dataAbertura: item.opened_at,
+                    dataConclusao: item.completed_at || null
+                };
+            });
 
             renderAll();
             return true;
@@ -259,7 +310,7 @@
     }
 
     function resetState() {
-        appState = { ...clone(DEFAULT_STATE), version: STATE_VERSION };
+        appState = normalizeState({ ...clone(DEFAULT_STATE), version: STATE_VERSION });
         if (!saveState()) {
             renderAll();
             showAlert('dashboard', 'Não foi possível salvar a restauração. Os dados anteriores foram mantidos.', true);
@@ -271,11 +322,45 @@
     /* ---------- regras de negócio (espelham as regras do banco) ---------- */
 
     const findPatrimonio = (codigo) => appState.patrimonios.find((p) => p.codigo === codigo);
+    const findPatrimonioByIdOrCode = (id, codigo) => (
+        (id && appState.patrimonios.find((p) => p.id === id))
+        || (codigo && findPatrimonio(codigo))
+        || null
+    );
+    const findUsuarioByName = (nome) => (
+        nome && nome !== SEM_RESPONSAVEL
+            ? appState.usuarios.find((u) => norm(u.nome) === norm(nome)) || null
+            : null
+    );
+    const manutencaoAbertaDoPatrimonio = (bem) => {
+        if (!bem || !Array.isArray(appState.manutencoes)) return null;
+        return appState.manutencoes.find((m) => (
+            m.status !== 'Concluído'
+            && ((bem.id && m.assetId === bem.id) || m.patrimonioCodigo === bem.codigo)
+        )) || null;
+    };
+    const historicoManutencoesDoPatrimonio = (bem) => {
+        if (!bem || !Array.isArray(appState.manutencoes)) return [];
+        return appState.manutencoes
+            .filter((m) => (bem.id && m.assetId === bem.id) || m.patrimonioCodigo === bem.codigo)
+            .slice()
+            .sort((a, b) => String(b.dataAbertura).localeCompare(String(a.dataAbertura)));
+    };
     const countByResponsavel = (nome) => appState.patrimonios.filter((p) => p.responsavel === nome).length;
     // RN12: itens abaixo OU iguais ao estoque mínimo são classificados como estoque baixo.
     const estaComEstoqueBaixo = (item) => Number(item.quantidade) <= Number(item.minimo);
     const situacaoEstoque = (item) => (estaComEstoqueBaixo(item) ? 'Estoque baixo' : 'Normal');
     const usuariosAtivos = () => appState.usuarios.filter((u) => u.status === 'Ativo');
+
+    function resumoManutencoes() {
+        const list = Array.isArray(appState.manutencoes) ? appState.manutencoes : [];
+        return {
+            total: list.length,
+            emEspera: list.filter((m) => m.status === 'Em espera').length,
+            emManutencao: list.filter((m) => m.status === 'Em manutenção').length,
+            concluidas: list.filter((m) => m.status === 'Concluído').length
+        };
+    }
 
     function resumoPatrimonios() {
         const conta = (status) => appState.patrimonios.filter((p) => p.status === status).length;
@@ -317,12 +402,210 @@
         if (dataCadastro > hojeISO()) return { ok: false, erro: 'A data de cadastro não pode ser futura.' };
 
         appState.patrimonios.unshift({
-            codigo, descricao, categoria, responsavel: SEM_RESPONSAVEL, status: 'Disponível', conservacao, dataCadastro
+            id: codigo, codigo, descricao, categoria, responsavel: SEM_RESPONSAVEL, status: 'Disponível', conservacao, dataCadastro
         });
         appState.movimentacoes.unshift({
             data: dataCadastro, patrimonio: codigo, acao: 'Cadastro', responsavel: SEM_RESPONSAVEL, registradoPor: autor()
         });
         return { ok: true, codigo };
+    }
+
+    function editarPatrimonioCore({ id, codigoAtual, codigo, descricao, categoria, conservacao = 'Bom', dataCadastro, responsavel, status }) {
+        const bem = findPatrimonioByIdOrCode(id, codigoAtual);
+        if (!bem) return { ok: false, erro: 'Patrimônio não encontrado.' };
+
+        codigo = String(codigo || '').trim().toUpperCase();
+        descricao = String(descricao || '').trim();
+        categoria = String(categoria || '').trim();
+        conservacao = String(conservacao || '').trim();
+        dataCadastro = String(dataCadastro || bem.dataCadastro || hojeISO()).trim();
+        responsavel = String(responsavel || '').trim() || SEM_RESPONSAVEL;
+        status = String(status || bem.status).trim();
+
+        if (!/^PT-\d{4}$/.test(codigo)) return { ok: false, erro: 'Use o formato PT-0000 para o número do patrimônio.' };
+        if (appState.patrimonios.some((p) => p !== bem && p.codigo === codigo)) {
+            return { ok: false, erro: `Já existe outro patrimônio cadastrado com o número ${codigo}.` };
+        }
+        if (descricao.length < 3 || descricao.length > 150) {
+            return { ok: false, erro: 'A descrição deve ter entre 3 e 150 caracteres.' };
+        }
+        if (!CATEGORIAS_PATRIMONIO.includes(categoria)) {
+            return { ok: false, erro: 'Selecione uma categoria válida.' };
+        }
+        if (!CONSERVACOES.includes(conservacao)) {
+            return { ok: false, erro: 'Estado de conservação inválido.' };
+        }
+        if (!dataValida(dataCadastro)) {
+            return { ok: false, erro: 'Data de cadastro inválida.' };
+        }
+        if (dataCadastro > hojeISO()) {
+            return { ok: false, erro: 'A data de cadastro não pode ser futura.' };
+        }
+        if (!STATUS_PATRIMONIO.includes(status)) {
+            return { ok: false, erro: 'Status do patrimônio inválido.' };
+        }
+
+        const manutencaoAberta = manutencaoAbertaDoPatrimonio(bem);
+        if (manutencaoAberta && status !== 'Manutenção') {
+            return {
+                ok: false,
+                erro: 'Este patrimônio possui uma manutenção em aberto e deve permanecer com o status "Manutenção" até ser concluída.'
+            };
+        }
+        if (!manutencaoAberta && bem.status !== 'Manutenção' && status === 'Manutenção') {
+            return {
+                ok: false,
+                erro: 'Para encaminhar um patrimônio para manutenção, utilize o botão "Manutenção" na listagem.'
+            };
+        }
+
+        if (status === 'Cautelado') {
+            const pessoa = usuariosAtivos().find((u) => u.nome === responsavel);
+            if (!pessoa) {
+                return { ok: false, erro: 'Selecione um responsável ativo para um patrimônio cautelado.' };
+            }
+        } else if (status === 'Disponível' || status === 'Baixado') {
+            responsavel = SEM_RESPONSAVEL;
+        }
+
+        const codigoAnterior = bem.codigo;
+        bem.codigo = codigo;
+        bem.descricao = descricao;
+        bem.categoria = categoria;
+        bem.conservacao = conservacao;
+        bem.dataCadastro = dataCadastro;
+        bem.status = status;
+        bem.responsavel = responsavel;
+
+        if (codigoAnterior !== codigo) {
+            appState.movimentacoes.forEach((mov) => {
+                if (mov.patrimonio === codigoAnterior) mov.patrimonio = codigo;
+            });
+        }
+
+        appState.manutencoes.forEach((mnt) => {
+            if ((bem.id && mnt.assetId === bem.id) || mnt.patrimonioCodigo === codigoAnterior) {
+                mnt.patrimonioCodigo = codigo;
+                mnt.patrimonioDescricao = descricao;
+                mnt.patrimonioCategoria = categoria;
+                mnt.patrimonioConservacao = conservacao;
+            }
+        });
+
+        return { ok: true, codigo, bem };
+    }
+
+    function excluirPatrimonioCore({ id, codigo }) {
+        const bem = findPatrimonioByIdOrCode(id, codigo);
+        if (!bem) return { ok: false, erro: 'Patrimônio não encontrado.' };
+
+        if (manutencaoAbertaDoPatrimonio(bem)) {
+            return { ok: false, erro: 'Este patrimônio possui uma manutenção em aberto e não pode ser excluído.' };
+        }
+        if (appState.manutencoes.some((m) => (bem.id && m.assetId === bem.id) || m.patrimonioCodigo === bem.codigo)) {
+            return { ok: false, erro: 'Este patrimônio possui histórico de manutenções e não pode ser excluído.' };
+        }
+        if (appState.movimentacoes.some((m) => m.patrimonio === bem.codigo && m.acao !== 'Cadastro')) {
+            return { ok: false, erro: 'Este patrimônio possui movimentações no histórico e não pode ser excluído.' };
+        }
+
+        appState.patrimonios = appState.patrimonios.filter((p) => p !== bem);
+        appState.movimentacoes = appState.movimentacoes.filter((m) => !(m.patrimonio === bem.codigo && m.acao === 'Cadastro'));
+        return { ok: true, codigo: bem.codigo };
+    }
+
+    function encaminharManutencaoCore({ id, codigo, problema, dataAbertura }) {
+        const bem = findPatrimonioByIdOrCode(id, codigo);
+        if (!bem) return { ok: false, erro: 'Patrimônio não encontrado.' };
+
+        if (bem.status === 'Baixado') {
+            return { ok: false, erro: 'Patrimônio baixado não pode ser encaminhado para manutenção.' };
+        }
+        if (bem.status === 'Manutenção' || manutencaoAbertaDoPatrimonio(bem)) {
+            return { ok: false, erro: `O patrimônio ${bem.codigo} já está em manutenção ou possui uma solicitação aberta.` };
+        }
+
+        problema = String(problema || '').trim();
+        dataAbertura = String(dataAbertura || hojeISO()).trim();
+
+        if (problema.length < 3 || problema.length > 1000) {
+            return { ok: false, erro: 'Descreva o problema do equipamento (entre 3 e 1000 caracteres).' };
+        }
+        if (!dataValida(dataAbertura)) {
+            return { ok: false, erro: 'Data de abertura inválida.' };
+        }
+        if (dataAbertura > hojeISO()) {
+            return { ok: false, erro: 'A data de abertura não pode ser futura.' };
+        }
+
+        const responsavelAtual = bem.responsavel || SEM_RESPONSAVEL;
+        const usuario = findUsuarioByName(responsavelAtual);
+        const uid = (window.crypto && typeof window.crypto.randomUUID === 'function')
+            ? `mnt-${window.crypto.randomUUID()}`
+            : `mnt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+        const novaSolicitacao = {
+            id: uid,
+            assetId: bem.id || bem.codigo,
+            patrimonioCodigo: bem.codigo,
+            patrimonioDescricao: bem.descricao,
+            patrimonioCategoria: bem.categoria,
+            patrimonioConservacao: bem.conservacao,
+            responsavel: responsavelAtual,
+            departamento: usuario ? usuario.departamento : '—',
+            statusAnterior: bem.status,
+            problema,
+            status: 'Em espera',
+            dataAbertura,
+            dataConclusao: null
+        };
+
+        bem.status = 'Manutenção';
+        appState.manutencoes.unshift(novaSolicitacao);
+
+        return { ok: true, manutencao: novaSolicitacao };
+    }
+
+    function atualizarStatusManutencaoCore({ id, novoStatus, dataConclusao }) {
+        const mnt = appState.manutencoes.find((m) => m.id === id);
+        if (!mnt) return { ok: false, erro: 'Solicitação de manutenção não encontrada.' };
+
+        if (!STATUS_MANUTENCAO.includes(novoStatus)) {
+            return { ok: false, erro: 'Status de manutenção inválido.' };
+        }
+        if (mnt.status === 'Concluído') {
+            return { ok: false, erro: 'Esta manutenção já foi concluída e não pode ser alterada.' };
+        }
+        if (mnt.status === novoStatus) {
+            return { ok: false, erro: `A solicitação já está com o status "${novoStatus}".` };
+        }
+
+        const bem = findPatrimonioByIdOrCode(mnt.assetId, mnt.patrimonioCodigo);
+        if (!bem) return { ok: false, erro: 'Patrimônio vinculado à manutenção não encontrado.' };
+
+        if (novoStatus === 'Concluído') {
+            const conclusao = String(dataConclusao || hojeISO()).trim();
+            if (!dataValida(conclusao)) return { ok: false, erro: 'Data de conclusão inválida.' };
+            if (conclusao < mnt.dataAbertura) {
+                return { ok: false, erro: 'A data de conclusão não pode ser anterior à data de abertura.' };
+            }
+
+            mnt.status = 'Concluído';
+            mnt.dataConclusao = conclusao;
+            bem.status = mnt.statusAnterior || 'Disponível';
+            if (bem.status === 'Cautelado') {
+                bem.responsavel = bem.responsavel && bem.responsavel !== SEM_RESPONSAVEL
+                    ? bem.responsavel
+                    : (mnt.responsavel || SEM_RESPONSAVEL);
+            } else {
+                bem.responsavel = SEM_RESPONSAVEL;
+            }
+        } else {
+            mnt.status = novoStatus;
+            bem.status = 'Manutenção';
+        }
+
+        return { ok: true, manutencao: mnt, patrimonioStatus: bem.status };
     }
 
     function cadastrarUsuarioCore({ nome, departamento, matricula }) {
@@ -350,6 +633,9 @@
         if (!ACOES.includes(acao)) return { ok: false, erro: 'Selecione a ação.' };
         if (!dataValida(data)) return { ok: false, erro: 'Data da movimentação inválida.' };
         if (bem.status === 'Baixado') return { ok: false, erro: `${bem.codigo} está baixado e não pode ser movimentado.` };
+        if (manutencaoAbertaDoPatrimonio(bem)) {
+            return { ok: false, erro: `${bem.codigo} possui uma solicitação de manutenção aberta. Conclua-a na área de Manutenção.` };
+        }
         if (data < bem.dataCadastro) return { ok: false, erro: 'A movimentação não pode ser anterior ao cadastro do patrimônio.' };
 
         const exigeResponsavel = acao === 'Cautela' || acao === 'Transferência';
@@ -369,8 +655,10 @@
         if (exigeResponsavel) {
             bem.status = 'Cautelado';
             bem.responsavel = responsavel;
+        } else if (acao === 'Manutenção') {
+            bem.status = 'Manutenção';
         } else {
-            bem.status = { Devolução: 'Disponível', Manutenção: 'Manutenção', Baixa: 'Baixado' }[acao];
+            bem.status = { Devolução: 'Disponível', Baixa: 'Baixado' }[acao];
             bem.responsavel = SEM_RESPONSAVEL;
         }
 
@@ -481,7 +769,8 @@
         const map = {
             'Disponível': 'available', 'Cautelado': 'cautioned', 'Manutenção': 'maintenance', 'Baixado': 'maintenance',
             'Ativo': 'available', 'Inativo': 'maintenance', 'Estoque baixo': 'maintenance', 'Normal': 'available',
-            'Em uso': 'cautioned', 'Devolvido': 'available'
+            'Em uso': 'cautioned', 'Devolvido': 'available',
+            'Em espera': 'waiting', 'Em manutenção': 'maintenance', 'Concluído': 'available'
         };
         return map[status] || 'available';
     }
@@ -510,13 +799,86 @@
         const lista = filtrarPatrimonios(appState.patrimonios, termo);
         if (termo.trim() && lista.length === 0) {
             setRows($('#patrimonioTable'), [
-                `<tr><td colspan="5" style="text-align:center;color:#68778d">Nenhum patrimônio encontrado para "${esc(termo.trim())}".</td></tr>`
-            ], 5);
+                `<tr><td colspan="6" style="text-align:center;color:#68778d">Nenhum patrimônio encontrado para "${esc(termo.trim())}".</td></tr>`
+            ], 6);
             return;
         }
-        setRows($('#patrimonioTable'), lista.map((item) => `
-            <tr><td>${esc(item.codigo)}</td><td>${esc(item.descricao)}</td><td>${esc(item.categoria)}</td>
-            <td>${esc(item.responsavel || SEM_RESPONSAVEL)}</td><td>${badge(item.status)}</td></tr>`), 5);
+        setRows($('#patrimonioTable'), lista.map((item) => {
+            const aberta = manutencaoAbertaDoPatrimonio(item);
+            const bloqueadoManutencao = item.status === 'Manutenção' || item.status === 'Baixado' || Boolean(aberta);
+            const tituloManutencao = item.status === 'Baixado'
+                ? 'Patrimônio baixado não pode ir para manutenção'
+                : (bloqueadoManutencao ? 'Este patrimônio já está em manutenção' : 'Encaminhar para manutenção');
+            return `
+                <tr>
+                    <td>${esc(item.codigo)}</td>
+                    <td>${esc(item.descricao)}</td>
+                    <td>${esc(item.categoria)}</td>
+                    <td>${esc(item.responsavel || SEM_RESPONSAVEL)}</td>
+                    <td>${badge(item.status)}</td>
+                    <td>
+                        <div class="table-actions">
+                            <button type="button" class="secondary-button btn-sm" data-asset-action="edit" data-asset-id="${esc(item.id || item.codigo)}" data-asset-code="${esc(item.codigo)}">Editar</button>
+                            <button type="button" class="warning-button btn-sm" data-asset-action="maintenance" data-asset-id="${esc(item.id || item.codigo)}" data-asset-code="${esc(item.codigo)}" aria-disabled="${bloqueadoManutencao ? 'true' : 'false'}" title="${esc(tituloManutencao)}">Manutenção</button>
+                            <button type="button" class="danger-button btn-sm" data-asset-action="delete" data-asset-id="${esc(item.id || item.codigo)}" data-asset-code="${esc(item.codigo)}">Excluir</button>
+                        </div>
+                    </td>
+                </tr>`;
+        }), 6);
+    }
+
+    function renderManutencoes() {
+        const resumo = resumoManutencoes();
+        const totalEl = document.getElementById('manutencaoTotal');
+        const esperaEl = document.getElementById('manutencaoEspera');
+        const andamentoEl = document.getElementById('manutencaoAndamento');
+        const concluidasEl = document.getElementById('manutencaoConcluidas');
+        if (totalEl) totalEl.textContent = resumo.total;
+        if (esperaEl) esperaEl.textContent = resumo.emEspera;
+        if (andamentoEl) andamentoEl.textContent = resumo.emManutencao;
+        if (concluidasEl) concluidasEl.textContent = resumo.concluidas;
+
+        const filtroStatus = document.getElementById('filtroStatusManutencao');
+        const filtroBusca = document.getElementById('filtroBuscaManutencao');
+        const statusSelecionado = filtroStatus ? filtroStatus.value : 'todas';
+        const termo = norm(filtroBusca ? filtroBusca.value : '');
+
+        const lista = (Array.isArray(appState.manutencoes) ? appState.manutencoes : [])
+            .filter((m) => {
+                if (statusSelecionado === 'abertas') return m.status !== 'Concluído';
+                if (statusSelecionado !== 'todas') return m.status === statusSelecionado;
+                return true;
+            })
+            .filter((m) => {
+                if (!termo) return true;
+                return norm(m.patrimonioCodigo).includes(termo)
+                    || norm(m.patrimonioDescricao).includes(termo)
+                    || norm(m.patrimonioCategoria).includes(termo)
+                    || norm(m.problema).includes(termo);
+            });
+
+        setRows($('#manutencaoTable'), lista.map((m) => {
+            const controleStatus = m.status === 'Concluído'
+                ? ''
+                : `<select class="sf-status-select" data-maintenance-status-select data-maintenance-id="${esc(m.id)}" aria-label="Alterar status da manutenção de ${esc(m.patrimonioCodigo)}">
+                        ${STATUS_MANUTENCAO.map((s) => `<option value="${esc(s)}" ${m.status === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
+                   </select>`;
+            return `
+                <tr data-maintenance-row="${esc(m.id)}" style="cursor:pointer">
+                    <td><strong>${esc(m.patrimonioCodigo)}</strong></td>
+                    <td>${esc(m.patrimonioDescricao)}</td>
+                    <td>${esc(m.patrimonioCategoria)}</td>
+                    <td>${badge(m.status)}</td>
+                    <td>${toBR(m.dataAbertura)}</td>
+                    <td>${m.dataConclusao ? toBR(m.dataConclusao) : '—'}</td>
+                    <td>
+                        <div class="table-actions">
+                            ${controleStatus}
+                            <button type="button" class="secondary-button btn-sm" data-maintenance-action="details" data-maintenance-id="${esc(m.id)}">Detalhes</button>
+                        </div>
+                    </td>
+                </tr>`;
+        }), 7);
     }
 
     const FUNCOES = { admin: 'Administrador', operator: 'Operador', client: 'Cliente' };
@@ -688,6 +1050,7 @@
     function renderAll() {
         try {
             renderPatrimonios();
+            renderManutencoes();
             renderUsuarios();
             renderEstoque();
             renderMovimentacoes();
@@ -1360,6 +1723,549 @@
         });
         const codigo = document.getElementById('numeroPatrimonio');
         if (codigo) codigo.addEventListener('input', () => { codigo.value = codigo.value.toUpperCase(); });
+        const editCodigo = document.getElementById('editPatrimonioCodigo');
+        if (editCodigo) editCodigo.addEventListener('input', () => { editCodigo.value = editCodigo.value.toUpperCase(); });
+    }
+
+    /* ---------- modais e ações de patrimônio e manutenção ---------- */
+
+    function showModalAlert(id, message) {
+        const box = document.getElementById(id);
+        if (!box) return;
+        box.textContent = message;
+        box.style.background = '#fdecea';
+        box.style.color = '#8e2b20';
+        box.style.display = 'block';
+    }
+
+    function hideModalAlert(id) {
+        const box = document.getElementById(id);
+        if (!box) return;
+        box.textContent = '';
+        box.style.display = 'none';
+    }
+
+    function openModal(id) {
+        const modal = document.getElementById(id);
+        if (!modal) return;
+        modal.hidden = false;
+        const firstInput = $('input:not([type="hidden"]):not([readonly]), select:not(:disabled), textarea', modal);
+        if (firstInput && typeof firstInput.focus === 'function') {
+            firstInput.focus();
+        }
+    }
+
+    function closeModal(id) {
+        const modal = document.getElementById(id);
+        if (!modal) return;
+        modal.hidden = true;
+    }
+
+    function closeOpenModals() {
+        $$('.sf-modal').forEach((modal) => { modal.hidden = true; });
+    }
+
+    function atualizarEstadoCamposEdicaoPatrimonio(bem) {
+        const statusSelect = document.getElementById('editPatrimonioStatus');
+        const respSelect = document.getElementById('editPatrimonioResponsavel');
+        const avisoEl = document.getElementById('editPatrimonioStatusAviso');
+        if (!statusSelect || !respSelect) return;
+
+        const aberta = manutencaoAbertaDoPatrimonio(bem);
+        const optManutencao = statusSelect.querySelector('option[value="Manutenção"]');
+
+        if (aberta) {
+            statusSelect.value = 'Manutenção';
+            statusSelect.disabled = true;
+            if (optManutencao) optManutencao.textContent = 'Manutenção';
+            if (avisoEl) {
+                avisoEl.textContent = `Este patrimônio possui uma solicitação de manutenção em aberto (${aberta.status}). Conclua a manutenção na aba Manutenção antes de alterar o status.`;
+                avisoEl.hidden = false;
+            }
+        } else {
+            statusSelect.disabled = false;
+            if (optManutencao) {
+                const jaEmManutencao = bem && bem.status === 'Manutenção';
+                optManutencao.disabled = !jaEmManutencao;
+                optManutencao.textContent = jaEmManutencao
+                    ? 'Manutenção'
+                    : 'Manutenção (use o botão Manutenção)';
+            }
+            if (avisoEl) avisoEl.hidden = true;
+        }
+
+        const statusAtual = statusSelect.value;
+        if (aberta) {
+            respSelect.disabled = true;
+        } else if (statusAtual === 'Disponível' || statusAtual === 'Baixado') {
+            respSelect.value = SEM_RESPONSAVEL;
+            respSelect.disabled = true;
+        } else {
+            respSelect.disabled = false;
+        }
+    }
+
+    function abrirModalEditarPatrimonio(id, codigo) {
+        const bem = findPatrimonioByIdOrCode(id, codigo);
+        if (!bem) {
+            showAlert('patrimonios', 'Patrimônio não encontrado.', true);
+            return;
+        }
+
+        hideModalAlert('editPatrimonioAlert');
+
+        document.getElementById('editPatrimonioId').value = bem.id || bem.codigo;
+        document.getElementById('editPatrimonioCodigoOriginal').value = bem.codigo;
+        document.getElementById('editPatrimonioCodigo').value = bem.codigo;
+        document.getElementById('editPatrimonioDescricao').value = bem.descricao;
+        document.getElementById('editPatrimonioCategoria').value = bem.categoria;
+        document.getElementById('editPatrimonioConservacao').value = bem.conservacao || 'Bom';
+
+        const dataField = document.getElementById('editPatrimonioDataCadastro');
+        dataField.max = hojeISO();
+        dataField.value = bem.dataCadastro || hojeISO();
+
+        const respSelect = document.getElementById('editPatrimonioResponsavel');
+        const nomesAtivos = usuariosAtivos().map((u) => u.nome);
+        const opcoesResp = [SEM_RESPONSAVEL, ...nomesAtivos];
+        if (bem.responsavel && bem.responsavel !== SEM_RESPONSAVEL && !opcoesResp.includes(bem.responsavel)) {
+            opcoesResp.push(bem.responsavel);
+        }
+        setSelectOptions(respSelect, opcoesResp, null);
+        respSelect.value = bem.responsavel || SEM_RESPONSAVEL;
+
+        const statusSelect = document.getElementById('editPatrimonioStatus');
+        statusSelect.value = bem.status;
+
+        atualizarEstadoCamposEdicaoPatrimonio(bem);
+        openModal('modalEditarPatrimonio');
+    }
+
+    function abrirModalNovaManutencao(id, codigo) {
+        const bem = findPatrimonioByIdOrCode(id, codigo);
+        if (!bem) {
+            showAlert('patrimonios', 'Patrimônio não encontrado.', true);
+            return;
+        }
+        if (bem.status === 'Baixado') {
+            showAlert('patrimonios', 'Patrimônio baixado não pode ser encaminhado para manutenção.', true);
+            return;
+        }
+        if (bem.status === 'Manutenção' || manutencaoAbertaDoPatrimonio(bem)) {
+            showAlert('patrimonios', `O patrimônio ${bem.codigo} já está em manutenção e não pode receber uma segunda solicitação aberta.`, true);
+            return;
+        }
+
+        hideModalAlert('novaManutencaoAlert');
+
+        const usuario = findUsuarioByName(bem.responsavel);
+        const responsavelTexto = bem.responsavel && bem.responsavel !== SEM_RESPONSAVEL
+            ? (usuario ? `${bem.responsavel} · ${usuario.departamento}${usuario.matricula ? ` (Mat. ${usuario.matricula})` : ''}` : bem.responsavel)
+            : 'Sem responsável vinculado';
+
+        document.getElementById('mntNovoAssetId').value = bem.id || bem.codigo;
+        document.getElementById('mntNovoAssetCode').value = bem.codigo;
+        document.getElementById('mntNovoTombo').textContent = bem.codigo;
+        document.getElementById('mntNovoStatusAtual').innerHTML = badge(bem.status);
+        document.getElementById('mntNovoDescricao').textContent = bem.descricao;
+        document.getElementById('mntNovoCategoriaConservacao').textContent = `${bem.categoria} · Conservação: ${bem.conservacao || 'Bom'}`;
+        document.getElementById('mntNovoResponsavelSetor').textContent = responsavelTexto;
+        document.getElementById('mntNovoProblema').value = '';
+        document.getElementById('mntNovoStatusInicial').value = 'Em espera';
+
+        const dataAbertura = document.getElementById('mntNovoDataAbertura');
+        dataAbertura.max = hojeISO();
+        dataAbertura.value = hojeISO();
+
+        document.getElementById('mntNovoAvisoStatus').textContent =
+            `Ao confirmar, o status atual ("${bem.status}") será guardado e o patrimônio passará para "Manutenção" até a conclusão.`;
+
+        openModal('modalNovaManutencao');
+    }
+
+    function atualizarDicaStatusDetalhes(mnt) {
+        const select = document.getElementById('mntDetalheNovoStatus');
+        const hint = document.getElementById('mntDetalheStatusHint');
+        if (!select || !hint || !mnt) return;
+        const escolhido = select.value;
+        if (escolhido === 'Concluído') {
+            hint.textContent = `Ao concluir, o sistema registrará a data de conclusão e restaurará automaticamente o patrimônio ${mnt.patrimonioCodigo} para "${mnt.statusAnterior}".`;
+        } else if (escolhido === 'Em manutenção') {
+            hint.textContent = `A solicitação ficará "Em manutenção" e o patrimônio ${mnt.patrimonioCodigo} continuará com o status geral "Manutenção".`;
+        } else {
+            hint.textContent = `A solicitação permanecerá "Em espera" e o patrimônio ${mnt.patrimonioCodigo} continuará com o status geral "Manutenção".`;
+        }
+    }
+
+    function abrirModalDetalhesManutencao(maintenanceId) {
+        const mnt = (appState.manutencoes || []).find((m) => m.id === maintenanceId);
+        if (!mnt) {
+            showAlert('manutencoes', 'Solicitação de manutenção não encontrada.', true);
+            return;
+        }
+
+        hideModalAlert('detalhesManutencaoAlert');
+
+        const bem = findPatrimonioByIdOrCode(mnt.assetId, mnt.patrimonioCodigo);
+        const responsavelNome = (bem && bem.responsavel && bem.responsavel !== SEM_RESPONSAVEL)
+            ? bem.responsavel
+            : mnt.responsavel;
+        const usuario = findUsuarioByName(responsavelNome);
+        const dept = (usuario && usuario.departamento) || (mnt.departamento && mnt.departamento !== '—' ? mnt.departamento : '');
+        const responsavelTexto = responsavelNome && responsavelNome !== SEM_RESPONSAVEL
+            ? (dept ? `${responsavelNome} · ${dept}` : responsavelNome)
+            : 'Sem responsável vinculado';
+
+        document.getElementById('mntDetalheId').value = mnt.id;
+        document.getElementById('mntDetalheSubtitulo').textContent = `Solicitação vinculada ao patrimônio ${mnt.patrimonioCodigo}`;
+        document.getElementById('mntDetalheTombo').textContent = mnt.patrimonioCodigo;
+        document.getElementById('mntDetalheCategoria').textContent = (bem && bem.categoria) || mnt.patrimonioCategoria;
+        document.getElementById('mntDetalheDescricao').textContent = (bem && bem.descricao) || mnt.patrimonioDescricao;
+        document.getElementById('mntDetalheConservacao').textContent = `Conservação: ${(bem && bem.conservacao) || mnt.patrimonioConservacao || 'Bom'}`;
+        document.getElementById('mntDetalheResponsavelSetor').textContent = responsavelTexto;
+
+        document.getElementById('mntDetalheStatusAtual').innerHTML = badge(mnt.status);
+        document.getElementById('mntDetalheStatusAnterior').innerHTML = badge(mnt.statusAnterior);
+        document.getElementById('mntDetalheDataAbertura').textContent = toBR(mnt.dataAbertura);
+        document.getElementById('mntDetalheDataConclusao').textContent = mnt.dataConclusao ? toBR(mnt.dataConclusao) : 'Em aberto';
+        document.getElementById('mntDetalheProblema').textContent = mnt.problema;
+
+        const atualizarBox = document.getElementById('mntDetalheAtualizarBox');
+        const statusSelect = document.getElementById('mntDetalheNovoStatus');
+        if (mnt.status === 'Concluído') {
+            atualizarBox.hidden = true;
+        } else {
+            atualizarBox.hidden = false;
+            statusSelect.value = mnt.status;
+            atualizarDicaStatusDetalhes(mnt);
+        }
+
+        const historico = historicoManutencoesDoPatrimonio({ id: mnt.assetId, codigo: mnt.patrimonioCodigo });
+        const historicoEl = document.getElementById('mntDetalheHistorico');
+        historicoEl.innerHTML = historico.length
+            ? historico.map((item) => `
+                <div class="sf-history-item ${item.id === mnt.id ? 'is-current' : ''}">
+                    <div>
+                        <strong>${toBR(item.dataAbertura)}${item.dataConclusao ? ` → ${toBR(item.dataConclusao)}` : ''}</strong>
+                        <p>${esc(item.problema)}</p>
+                    </div>
+                    <div style="text-align:right;flex-shrink:0">
+                        ${badge(item.status)}
+                        <div style="margin-top:4px;color:#68778d;font-size:11px">Anterior: ${esc(item.statusAnterior)}</div>
+                    </div>
+                </div>`).join('')
+            : '<p style="color:#68778d;font-size:13px">Nenhum registro encontrado.</p>';
+
+        openModal('modalDetalhesManutencao');
+    }
+
+    async function executarAtualizacaoStatusManutencao(maintenanceId, novoStatus, origem = 'lista') {
+        const snapshot = clone(appState);
+        const resultado = atualizarStatusManutencaoCore({ id: maintenanceId, novoStatus });
+
+        if (!resultado.ok) {
+            if (origem === 'modal') showModalAlert('detalhesManutencaoAlert', resultado.erro);
+            else showAlert('manutencoes', resultado.erro, true);
+            renderAll();
+            return false;
+        }
+
+        if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+            try {
+                await window.STOCKFLOW_SERVICE.updateAssetMaintenanceStatus({
+                    maintenanceId,
+                    newStatus: novoStatus,
+                    completedAt: novoStatus === 'Concluído' ? hojeISO() : null
+                });
+                await sincronizarPatrimoniosSupabase();
+                const mensagem = novoStatus === 'Concluído'
+                    ? `Manutenção concluída. Patrimônio ${resultado.manutencao.patrimonioCodigo} restaurado para "${resultado.patrimonioStatus}".`
+                    : `Status da manutenção atualizado para "${novoStatus}".`;
+                if (origem === 'modal') closeModal('modalDetalhesManutencao');
+                showAlert('manutencoes', mensagem);
+                return true;
+            } catch (error) {
+                console.error(error);
+                appState = snapshot;
+                await sincronizarPatrimoniosSupabase();
+                const msg = error.message || 'Não foi possível atualizar o status da manutenção no banco.';
+                if (origem === 'modal') showModalAlert('detalhesManutencaoAlert', msg);
+                else showAlert('manutencoes', msg, true);
+                return false;
+            }
+        }
+
+        if (!saveState()) {
+            appState = snapshot;
+            renderAll();
+            const msg = 'Não foi possível salvar. A atualização foi desfeita.';
+            if (origem === 'modal') showModalAlert('detalhesManutencaoAlert', msg);
+            else showAlert('manutencoes', msg, true);
+            return false;
+        }
+
+        renderAll();
+        const mensagem = novoStatus === 'Concluído'
+            ? `Manutenção concluída. Patrimônio ${resultado.manutencao.patrimonioCodigo} restaurado para "${resultado.patrimonioStatus}".`
+            : `Status da manutenção atualizado para "${novoStatus}".`;
+        if (origem === 'modal') closeModal('modalDetalhesManutencao');
+        showAlert('manutencoes', mensagem);
+        return true;
+    }
+
+    function ligarEventosPatrimonioEManutencao() {
+        document.addEventListener('click', (event) => {
+            const closeBtn = event.target.closest('[data-close-modal]');
+            if (closeBtn) {
+                closeModal(closeBtn.getAttribute('data-close-modal'));
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                closeOpenModals();
+            }
+        });
+
+        const tabelaPatrimonios = document.getElementById('patrimonioTable');
+        if (tabelaPatrimonios && !tabelaPatrimonios.dataset.assetActionsBound) {
+            tabelaPatrimonios.dataset.assetActionsBound = 'true';
+            tabelaPatrimonios.addEventListener('click', async (event) => {
+                const botao = event.target.closest('[data-asset-action]');
+                if (!botao) return;
+                const acao = botao.getAttribute('data-asset-action');
+                const assetId = botao.getAttribute('data-asset-id');
+                const assetCode = botao.getAttribute('data-asset-code');
+
+                if (acao === 'edit') {
+                    abrirModalEditarPatrimonio(assetId, assetCode);
+                    return;
+                }
+                if (acao === 'maintenance') {
+                    abrirModalNovaManutencao(assetId, assetCode);
+                    return;
+                }
+                if (acao === 'delete') {
+                    const bem = findPatrimonioByIdOrCode(assetId, assetCode);
+                    if (!bem) return;
+                    if (!window.confirm(`Deseja excluir o patrimônio "${bem.codigo} — ${bem.descricao}"?`)) return;
+
+                    const snapshot = clone(appState);
+                    const resultado = excluirPatrimonioCore({ id: assetId, codigo: assetCode });
+                    if (!resultado.ok) {
+                        showAlert('patrimonios', resultado.erro, true);
+                        return;
+                    }
+
+                    if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+                        try {
+                            await window.STOCKFLOW_SERVICE.deleteAsset(bem.id || assetId);
+                            await sincronizarPatrimoniosSupabase();
+                            showAlert('patrimonios', `Patrimônio ${resultado.codigo} excluído com sucesso.`);
+                            return;
+                        } catch (error) {
+                            console.error(error);
+                            appState = snapshot;
+                            await sincronizarPatrimoniosSupabase();
+                            showAlert('patrimonios', error.message || 'Não foi possível excluir o patrimônio no banco.', true);
+                            return;
+                        }
+                    }
+
+                    if (!saveState()) {
+                        appState = snapshot;
+                        renderAll();
+                        showAlert('patrimonios', 'Não foi possível salvar. A exclusão foi desfeita.', true);
+                        return;
+                    }
+                    renderAll();
+                    showAlert('patrimonios', `Patrimônio ${resultado.codigo} excluído com sucesso.`);
+                }
+            });
+        }
+
+        const editStatusSelect = document.getElementById('editPatrimonioStatus');
+        if (editStatusSelect) {
+            editStatusSelect.addEventListener('change', () => {
+                const bem = findPatrimonioByIdOrCode(
+                    document.getElementById('editPatrimonioId').value,
+                    document.getElementById('editPatrimonioCodigoOriginal').value
+                );
+                atualizarEstadoCamposEdicaoPatrimonio(bem);
+            });
+        }
+
+        const formEditar = document.getElementById('formEditarPatrimonio');
+        if (formEditar && !formEditar.dataset.bound) {
+            formEditar.dataset.bound = 'true';
+            formEditar.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                hideModalAlert('editPatrimonioAlert');
+
+                const id = document.getElementById('editPatrimonioId').value;
+                const codigoAtual = document.getElementById('editPatrimonioCodigoOriginal').value;
+                const bem = findPatrimonioByIdOrCode(id, codigoAtual);
+                const statusSelect = document.getElementById('editPatrimonioStatus');
+
+                const payload = {
+                    id,
+                    codigoAtual,
+                    codigo: document.getElementById('editPatrimonioCodigo').value,
+                    descricao: document.getElementById('editPatrimonioDescricao').value,
+                    categoria: document.getElementById('editPatrimonioCategoria').value,
+                    conservacao: document.getElementById('editPatrimonioConservacao').value,
+                    dataCadastro: document.getElementById('editPatrimonioDataCadastro').value,
+                    responsavel: document.getElementById('editPatrimonioResponsavel').value,
+                    status: statusSelect.disabled && bem ? bem.status : statusSelect.value
+                };
+
+                const snapshot = clone(appState);
+                const resultado = editarPatrimonioCore(payload);
+                if (!resultado.ok) {
+                    showModalAlert('editPatrimonioAlert', resultado.erro);
+                    return;
+                }
+
+                if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+                    try {
+                        await window.STOCKFLOW_SERVICE.updateAsset(bem ? bem.id : id, {
+                            codigo: resultado.bem.codigo,
+                            descricao: resultado.bem.descricao,
+                            categoria: resultado.bem.categoria,
+                            conservacao: resultado.bem.conservacao,
+                            dataCadastro: resultado.bem.dataCadastro,
+                            responsavel: resultado.bem.responsavel,
+                            status: resultado.bem.status
+                        });
+                        await sincronizarPatrimoniosSupabase();
+                        closeModal('modalEditarPatrimonio');
+                        showAlert('patrimonios', `Patrimônio ${resultado.codigo} atualizado com sucesso.`);
+                        return;
+                    } catch (error) {
+                        console.error(error);
+                        appState = snapshot;
+                        await sincronizarPatrimoniosSupabase();
+                        showModalAlert('editPatrimonioAlert', error.message || 'Não foi possível salvar as alterações no banco.');
+                        return;
+                    }
+                }
+
+                if (!saveState()) {
+                    appState = snapshot;
+                    renderAll();
+                    showModalAlert('editPatrimonioAlert', 'Não foi possível salvar. A edição foi desfeita.');
+                    return;
+                }
+                renderAll();
+                closeModal('modalEditarPatrimonio');
+                showAlert('patrimonios', `Patrimônio ${resultado.codigo} atualizado com sucesso.`);
+            });
+        }
+
+        const formNovaManutencao = document.getElementById('formNovaManutencao');
+        if (formNovaManutencao && !formNovaManutencao.dataset.bound) {
+            formNovaManutencao.dataset.bound = 'true';
+            formNovaManutencao.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                hideModalAlert('novaManutencaoAlert');
+
+                const assetId = document.getElementById('mntNovoAssetId').value;
+                const assetCode = document.getElementById('mntNovoAssetCode').value;
+                const problema = document.getElementById('mntNovoProblema').value;
+                const dataAbertura = document.getElementById('mntNovoDataAbertura').value;
+
+                const snapshot = clone(appState);
+                const resultado = encaminharManutencaoCore({
+                    id: assetId,
+                    codigo: assetCode,
+                    problema,
+                    dataAbertura
+                });
+
+                if (!resultado.ok) {
+                    showModalAlert('novaManutencaoAlert', resultado.erro);
+                    return;
+                }
+
+                if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+                    try {
+                        await window.STOCKFLOW_SERVICE.openAssetMaintenance({
+                            assetId,
+                            problemDescription: resultado.manutencao.problema,
+                            openedAt: resultado.manutencao.dataAbertura
+                        });
+                        await sincronizarPatrimoniosSupabase();
+                        closeModal('modalNovaManutencao');
+                        showAlert('patrimonios', `Patrimônio ${resultado.manutencao.patrimonioCodigo} encaminhado para manutenção.`);
+                        return;
+                    } catch (error) {
+                        console.error(error);
+                        appState = snapshot;
+                        await sincronizarPatrimoniosSupabase();
+                        showModalAlert('novaManutencaoAlert', error.message || 'Não foi possível encaminhar para manutenção no banco.');
+                        return;
+                    }
+                }
+
+                if (!saveState()) {
+                    appState = snapshot;
+                    renderAll();
+                    showModalAlert('novaManutencaoAlert', 'Não foi possível salvar. A solicitação foi desfeita.');
+                    return;
+                }
+                renderAll();
+                closeModal('modalNovaManutencao');
+                showAlert('patrimonios', `Patrimônio ${resultado.manutencao.patrimonioCodigo} encaminhado para manutenção.`);
+            });
+        }
+
+        const tabelaManutencoes = document.getElementById('manutencaoTable');
+        if (tabelaManutencoes && !tabelaManutencoes.dataset.maintenanceBound) {
+            tabelaManutencoes.dataset.maintenanceBound = 'true';
+            tabelaManutencoes.addEventListener('click', (event) => {
+                if (event.target.closest('select')) return;
+                const detailsBtn = event.target.closest('[data-maintenance-action="details"]');
+                if (detailsBtn) {
+                    abrirModalDetalhesManutencao(detailsBtn.getAttribute('data-maintenance-id'));
+                    return;
+                }
+                const row = event.target.closest('tr[data-maintenance-row]');
+                if (row) {
+                    abrirModalDetalhesManutencao(row.getAttribute('data-maintenance-row'));
+                }
+            });
+
+            tabelaManutencoes.addEventListener('change', async (event) => {
+                const select = event.target.closest('[data-maintenance-status-select]');
+                if (!select) return;
+                const id = select.getAttribute('data-maintenance-id');
+                const novoStatus = select.value;
+                await executarAtualizacaoStatusManutencao(id, novoStatus, 'lista');
+            });
+        }
+
+        const detalheSelect = document.getElementById('mntDetalheNovoStatus');
+        if (detalheSelect) {
+            detalheSelect.addEventListener('change', () => {
+                const id = document.getElementById('mntDetalheId').value;
+                const mnt = (appState.manutencoes || []).find((m) => m.id === id);
+                atualizarDicaStatusDetalhes(mnt);
+            });
+        }
+
+        const btnAtualizarDetalhe = document.getElementById('btnAtualizarStatusManutencao');
+        if (btnAtualizarDetalhe) {
+            btnAtualizarDetalhe.addEventListener('click', async () => {
+                const id = document.getElementById('mntDetalheId').value;
+                const novoStatus = document.getElementById('mntDetalheNovoStatus').value;
+                await executarAtualizacaoStatusManutencao(id, novoStatus, 'modal');
+            });
+        }
+
+        const filtroStatus = document.getElementById('filtroStatusManutencao');
+        const filtroBusca = document.getElementById('filtroBuscaManutencao');
+        if (filtroStatus) filtroStatus.addEventListener('change', renderManutencoes);
+        if (filtroBusca) filtroBusca.addEventListener('input', renderManutencoes);
     }
 
     const LANDING_ANCHORS = ['produto', 'como-funciona', 'sobre', 'equipe'];
@@ -1514,6 +2420,7 @@
         });
         injetarFormularios();
         ligarRotulos();
+        ligarEventosPatrimonioEManutencao();
         ligarMenuMovel();
         ligarBuscaPatrimonio();
         ligarGestaoUsuarios();
@@ -1553,7 +2460,10 @@
         routeFromHash();
         if (typeof window.addEventListener === 'function') window.addEventListener('hashchange', routeFromHash);
         window.StockFlow = {
-            core: { cadastrarPatrimonioCore, cadastrarUsuarioCore, cadastrarProdutoCore, editarProdutoCore, excluirProdutoCore, registrarMovimentacaoCore, registrarEstoqueCore,
+            core: { cadastrarPatrimonioCore, editarPatrimonioCore, excluirPatrimonioCore,
+                    encaminharManutencaoCore, atualizarStatusManutencaoCore, manutencaoAbertaDoPatrimonio,
+                    historicoManutencoesDoPatrimonio, resumoManutencoes,
+                    cadastrarUsuarioCore, cadastrarProdutoCore, editarProdutoCore, excluirProdutoCore, registrarMovimentacaoCore, registrarEstoqueCore,
                     resumoPatrimonios, resumoEstoque, autenticar, patrimoniosDoCliente, dataCautela, esc, toBR,
                     situacaoEstoque, filtrarPatrimonios },
             getState: () => appState,

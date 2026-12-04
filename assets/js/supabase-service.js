@@ -72,10 +72,12 @@
             message = 'Muitas tentativas em sequência. Aguarde alguns minutos e tente novamente.';
         } else if (code === 'PGRST116' || text.includes('cannot coerce the result')) {
             message = 'Registro não encontrado ou duplicado no banco de dados.';
+        } else if (code === 'PGRST202' || code === 'PGRST205' || text.includes('in the schema cache')) {
+            message = 'Estrutura de manutenção não encontrada no Supabase. Aplique a migration 2026120501_asset_maintenances.sql no SQL Editor do Supabase e recarregue o schema.';
         } else if (code === '23505') {
             message = 'Já existe um registro com esses dados. Verifique código, nome ou matrícula.';
         } else if (code === '23503') {
-            message = 'Este registro está vinculado a outros dados (movimentações, por exemplo) e não pode ser alterado ou excluído.';
+            message = 'Este registro está vinculado a outros dados (movimentações ou manutenções, por exemplo) e não pode ser alterado ou excluído.';
         } else if (code === '23502' || code === '23514' || code === '22P02') {
             message = 'Algum campo obrigatório está vazio ou com valor inválido.';
         } else if (code === '42501' || text.includes('row-level security') || text.includes('permission denied')) {
@@ -92,6 +94,41 @@
         friendly.status = error.status;
         friendly.cause = error;
         return friendly;
+    }
+
+    async function resolveAssetCategoryId(categoryName) {
+        const { data: existingCategory, error: findError } = await client
+            .from('asset_categories')
+            .select('id')
+            .eq('name', categoryName)
+            .maybeSingle();
+        if (findError) throw findError;
+        if (existingCategory) return existingCategory.id;
+
+        const { data: newCategory, error: categoryError } = await client
+            .from('asset_categories')
+            .insert({ name: categoryName })
+            .select('id')
+            .single();
+        if (categoryError) throw categoryError;
+        return newCategory.id;
+    }
+
+    async function resolveResponsibleId(responsibleName) {
+        if (!responsibleName || responsibleName === '—') return null;
+        // Nome não é único em profiles: busca até 2 para detectar homônimos.
+        const { data: responsibles, error: responsibleError } = await client
+            .from('profiles')
+            .select('id')
+            .eq('name', responsibleName)
+            .eq('active', true)
+            .limit(2);
+        if (responsibleError) throw responsibleError;
+        if (!responsibles || responsibles.length === 0) throw new Error('Responsável não encontrado no banco.');
+        if (responsibles.length > 1) {
+            throw new Error(`Há mais de um usuário ativo chamado "${responsibleName}". Diferencie os nomes no cadastro antes de continuar.`);
+        }
+        return responsibles[0].id;
     }
 
     const service = {
@@ -217,24 +254,7 @@
         async createAsset(asset) {
             if (!client) throw new Error('Supabase não configurado.');
 
-            let categoryId = null;
-            const { data: existingCategory } = await client
-                .from('asset_categories')
-                .select('id')
-                .eq('name', asset.categoria)
-                .maybeSingle();
-
-            if (existingCategory) {
-                categoryId = existingCategory.id;
-            } else {
-                const { data: newCategory, error: categoryError } = await client
-                    .from('asset_categories')
-                    .insert({ name: asset.categoria })
-                    .select('id')
-                    .single();
-                if (categoryError) throw categoryError;
-                categoryId = newCategory.id;
-            }
+            const categoryId = await resolveAssetCategoryId(asset.categoria);
 
             const { data, error } = await client
                 .from('assets')
@@ -252,6 +272,83 @@
             return data;
         },
 
+        async updateAsset(assetId, asset) {
+            if (!client) throw new Error('Supabase não configurado.');
+            if (!assetId) throw new Error('Identificador do patrimônio não informado.');
+
+            const [categoryId, responsibleId] = await Promise.all([
+                resolveAssetCategoryId(asset.categoria),
+                resolveResponsibleId(asset.responsavel)
+            ]);
+
+            const payload = {
+                code: asset.codigo,
+                description: asset.descricao,
+                category_id: categoryId,
+                condition: asset.conservacao,
+                registered_at: asset.dataCadastro,
+                responsible_id: responsibleId
+            };
+            if (asset.status) payload.status = asset.status;
+
+            const { data, error } = await client
+                .from('assets')
+                .update(payload)
+                .eq('id', assetId)
+                .select('id,code')
+                .single();
+            if (error) throw error;
+            return data;
+        },
+
+        async deleteAsset(assetId) {
+            if (!client) throw new Error('Supabase não configurado.');
+            if (!assetId) throw new Error('Identificador do patrimônio não informado.');
+
+            const { data, error } = await client
+                .from('assets')
+                .delete()
+                .eq('id', assetId)
+                .select('id');
+            if (error) throw error;
+            if (!data || data.length === 0) {
+                throw new Error('Patrimônio não encontrado ou sem permissão para excluir.');
+            }
+        },
+
+        async listMaintenances() {
+            if (!client) throw new Error('Supabase não configurado.');
+            const { data, error } = await client
+                .from('asset_maintenances')
+                .select('id,asset_id,previous_status,previous_responsible_id,problem_description,status,opened_at,completed_at,created_at,assets(id,code,description,condition,status,asset_categories(name),profiles(name,registration,departments(name))),previous_responsible:previous_responsible_id(name,registration,departments(name))')
+                .order('opened_at', { ascending: false })
+                .order('created_at', { ascending: false });
+            if (error) throw error;
+            return data || [];
+        },
+
+        async openAssetMaintenance({ assetId, problemDescription, openedAt }) {
+            if (!client) throw new Error('Supabase não configurado.');
+            const { data, error } = await client.rpc('open_asset_maintenance', {
+                p_asset_id: assetId,
+                p_problem_description: problemDescription,
+                p_opened_at: openedAt || null
+            });
+            if (error) throw error;
+            return data;
+        },
+
+        async updateAssetMaintenanceStatus({ maintenanceId, newStatus, completedAt }) {
+            if (!client) throw new Error('Supabase não configurado.');
+            const { data, error } = await client.rpc('update_asset_maintenance_status', {
+                p_maintenance_id: maintenanceId,
+                p_new_status: newStatus,
+                p_completed_at: completedAt || null
+            });
+            if (error) throw error;
+            return data;
+        },
+
         async createAssetMovement(movement) {
             if (!client) throw new Error('Supabase não configurado.');
 
@@ -263,22 +360,7 @@
             if (assetError) throw assetError;
             if (!asset) throw new Error(`Patrimônio "${movement.patrimonio}" não encontrado no banco.`);
 
-            let toResponsibleId = null;
-            if (movement.responsavel) {
-                // Nome não é único em profiles: busca até 2 para detectar homônimos.
-                const { data: responsibles, error: responsibleError } = await client
-                    .from('profiles')
-                    .select('id')
-                    .eq('name', movement.responsavel)
-                    .eq('active', true)
-                    .limit(2);
-                if (responsibleError) throw responsibleError;
-                if (!responsibles || responsibles.length === 0) throw new Error('Responsável não encontrado no banco.');
-                if (responsibles.length > 1) {
-                    throw new Error(`Há mais de um usuário ativo chamado "${movement.responsavel}". Diferencie os nomes no cadastro antes de registrar a movimentação.`);
-                }
-                toResponsibleId = responsibles[0].id;
-            }
+            const toResponsibleId = await resolveResponsibleId(movement.responsavel);
 
             const { data: sessionData } = await client.auth.getSession();
             const registeredBy = sessionData.session ? sessionData.session.user.id : null;
