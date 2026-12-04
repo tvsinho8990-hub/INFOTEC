@@ -1,21 +1,22 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Infotec - Soluções Tecnológicas</title>
-    
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
 
     <style>
         :root {
-            --navy-dark: #050b14; 
-            --navy-main: #0a1128; 
-            --blue-primary: #2563eb; 
-            --blue-accent: #60a5fa; 
-            --bg-light: #f8fafc; 
+            --navy-dark: #050b14;
+            --navy-main: #0a1128;
+            --blue-primary: #2563eb;
+            --blue-accent: #60a5fa;
+            --bg-light: #f8fafc;
             --bg-white: #ffffff;
             --text-dark: #1e293b;
             --text-muted: #64748b;
@@ -63,7 +64,6 @@
             box-shadow: 0 4px 30px rgba(0,0,0,0.5);
         }
 
-        /* LOGO PROFISSIONAL */
         .logo-container {
             display: flex;
             align-items: center;
@@ -71,7 +71,6 @@
             cursor: pointer;
         }
 
-        /* Ícone geométrico da logo */
         .logo-icon {
             width: 32px;
             height: 32px;
@@ -81,7 +80,7 @@
             align-items: center;
             justify-content: center;
         }
-        
+
         .logo-icon::after {
             content: '';
             width: 16px;
@@ -120,7 +119,6 @@
             color: var(--bg-white);
         }
 
-        /* Botão do menu mobile (visível apenas em telas menores) */
         .mobile-menu-btn {
             display: none;
             background: none;
@@ -206,13 +204,13 @@
             line-height: 1.8;
         }
 
-        /* HERO SECTION */
+        /* HERO */
         .hero {
             min-height: 100vh;
             display: flex;
             align-items: center;
             background-color: var(--navy-main);
-            background-image: 
+            background-image:
                 linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
                 linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
             background-size: 50px 50px;
@@ -239,7 +237,7 @@
             line-height: 1.7;
         }
 
-        /* SOBRE (BRANCO) */
+        /* SOBRE */
         .about-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -306,7 +304,7 @@
             backdrop-filter: blur(10px);
             transition: transform 0.3s ease;
         }
-        
+
         .sf-item:hover {
             transform: translateY(-5px);
             background: rgba(255, 255, 255, 0.08);
@@ -366,7 +364,7 @@
             line-height: 1.7;
         }
 
-        /* PROJETOS E SOLUÇÕES */
+        /* PROJETOS */
         .grid-projetos {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -461,20 +459,28 @@
             font-size: 14px;
         }
 
-        /* RESPONSIVIDADE PARA TELEMÓVEIS (Até 1024px para abranger tablets e telemóveis grandes) */
+        /* RESPONSIVIDADE */
         @media (max-width: 1024px) {
-            .hero h1 { font-size: 48px; }
-            .about-grid, .grid-projetos { grid-template-columns: 1fr; }
-            .footer-grid { grid-template-columns: 1fr; gap: 50px; }
-            
-            /* Exibir botão do menu hamburguer */
+            .hero h1 {
+                font-size: 48px;
+            }
+
+            .about-grid,
+            .grid-projetos {
+                grid-template-columns: 1fr;
+            }
+
+            .footer-grid {
+                grid-template-columns: 1fr;
+                gap: 50px;
+            }
+
             .mobile-menu-btn {
                 display: flex !important;
                 align-items: center;
                 justify-content: center;
             }
 
-            /* Esconde o menu padrão e transforma em dropdown móvel */
             .nav-menu {
                 display: none;
                 flex-direction: column;
@@ -495,6 +501,7 @@
         }
     </style>
 </head>
+
 <body>
 
     <header class="header">
@@ -503,10 +510,17 @@
             <div class="logo-text">INFO<span>TEC</span></div>
         </div>
 
-        <button type="button" class="mobile-menu-btn" onclick="toggleMobileMenu()" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="navMenu">
+        <button
+            type="button"
+            class="mobile-menu-btn"
+            onclick="toggleMobileMenu()"
+            aria-label="Abrir menu de navegação"
+            aria-expanded="false"
+            aria-controls="navMenu">
             ☰
         </button>
 
+        <!-- MENU SEM ACESSO PÚBLICO AO SUPORTE -->
         <nav class="nav-menu" id="navMenu">
             <a href="#hero" onclick="closeMobileMenu()">Início</a>
             <a href="#sobre" onclick="closeMobileMenu()">Empresa</a>
@@ -514,16 +528,20 @@
             <a href="#projetos" onclick="closeMobileMenu()">Soluções</a>
             <a href="#documentacao" onclick="closeMobileMenu()">Documentação</a>
             <a href="infotec-contato.html">Contato</a>
-            <a href="Indexsup.html">Suporte</a>
         </nav>
     </header>
 
     <section id="hero" class="hero">
         <div>
             <h1>Soluções Tecnológicas para o Futuro</h1>
-            <p>Desenvolvimento de infraestrutura digital, sistemas de gestão inteligente e automação para escalar empresas e modernizar órgãos públicos.</p>
-            
-            <a href="index.html" class="btn btn-primary">Acessar Plataforma StockFlow</a>
+            <p>
+                Desenvolvimento de infraestrutura digital, sistemas de gestão
+                inteligente e automação para escalar empresas e modernizar órgãos públicos.
+            </p>
+
+            <a href="index.html" class="btn btn-primary">
+                Acessar Plataforma StockFlow
+            </a>
         </div>
     </section>
 
@@ -532,15 +550,22 @@
             <div>
                 <div class="section-subtitle">Identidade</div>
                 <h2 class="section-title">Tecnologia com Propósito</h2>
+
                 <p class="text-content">
-                    A INFOTEC é uma software house corporativa focada na estruturação de soluções digitais de alto desempenho. 
-                    Nossa especialidade é transformar processos manuais e isolados em sistemas totalmente integrados, 
-                    garantindo controle absoluto e gestão baseada em dados reais.
+                    A INFOTEC é uma software house corporativa focada na estruturação
+                    de soluções digitais de alto desempenho.
+                    Nossa especialidade é transformar processos manuais e isolados
+                    em sistemas totalmente integrados, garantindo controle absoluto
+                    e gestão baseada em dados reais.
                 </p>
+
                 <p class="text-content">
-                    Operamos com rigorosos padrões de qualidade, entregando arquiteturas seguras, códigos limpos e interfaces preparadas para otimizar o tempo do usuário final.
+                    Operamos com rigorosos padrões de qualidade, entregando
+                    arquiteturas seguras, códigos limpos e interfaces preparadas
+                    para otimizar o tempo do usuário final.
                 </p>
             </div>
+
             <div>
                 <ul class="bullet-list">
                     <li>Ecossistemas tecnológicos de alta estabilidade e performance.</li>
@@ -555,9 +580,12 @@
     <div id="stockflow" class="stockflow-section">
         <div class="section-subtitle">Core Product</div>
         <h2 class="section-title">StockFlow Tecnologia</h2>
-        
+
         <p class="text-content" style="max-width: 900px;">
-            Uma plataforma definitiva para governança de estoque e gestão de bens patrimoniais. O StockFlow foi desenhado do zero para eliminar falhas operacionais, rastrear movimentações em tempo real e fornecer um panorama gerencial exato para tomadas de decisão.
+            Uma plataforma definitiva para governança de estoque e gestão de bens
+            patrimoniais. O StockFlow foi desenhado do zero para eliminar falhas
+            operacionais, rastrear movimentações em tempo real e fornecer um
+            panorama gerencial exato para tomadas de decisão.
         </p>
 
         <div class="stockflow-features">
@@ -569,33 +597,50 @@
             <div class="sf-item">Dashboards analíticos com indicadores de performance.</div>
         </div>
 
-        <a href="index.html" class="btn btn-outline" style="margin-top: 10px;">Abrir Plataforma StockFlow</a>
+        <a href="index.html" class="btn btn-outline" style="margin-top: 10px;">
+            Abrir Plataforma StockFlow
+        </a>
     </div>
 
     <section id="diferenciais" class="bg-light-section">
         <div class="section-subtitle">Pilares de Atuação</div>
         <h2 class="section-title">O padrão INFOTEC</h2>
-        
+
         <div class="differentials-grid">
             <div class="card">
                 <div class="icon-badge">⚡</div>
                 <h3>Inovação Contínua</h3>
-                <p>Arquiteturas de software modernas, utilizando stacks tecnológicas sólidas para garantir longevidade e robustez ao seu projeto.</p>
+                <p>
+                    Arquiteturas de software modernas, utilizando stacks tecnológicas
+                    sólidas para garantir longevidade e robustez ao seu projeto.
+                </p>
             </div>
+
             <div class="card">
                 <div class="icon-badge">⚙️</div>
                 <h3>Engenharia de Qualidade</h3>
-                <p>Foco estrito em código escalável, testes automatizados e interfaces (UI/UX) projetadas para máxima eficiência produtiva.</p>
+                <p>
+                    Foco estrito em código escalável, testes automatizados e interfaces
+                    (UI/UX) projetadas para máxima eficiência produtiva.
+                </p>
             </div>
+
             <div class="card">
                 <div class="icon-badge">🔒</div>
                 <h3>Segurança da Informação</h3>
-                <p>Proteção de dados, criptografia avançada e conformidade total com as normas vigentes de privacidade corporativa (LGPD).</p>
+                <p>
+                    Proteção de dados, criptografia avançada e conformidade total
+                    com as normas vigentes de privacidade corporativa (LGPD).
+                </p>
             </div>
+
             <div class="card">
                 <div class="icon-badge">🤝</div>
                 <h3>Parceria Estratégica</h3>
-                <p>Muito além da entrega do código. Atuamos como o braço tecnológico do cliente, fornecendo consultoria e evolução contínua.</p>
+                <p>
+                    Muito além da entrega do código. Atuamos como o braço tecnológico
+                    do cliente, fornecendo consultoria e evolução contínua.
+                </p>
             </div>
         </div>
     </section>
@@ -603,10 +648,13 @@
     <section id="projetos">
         <div class="section-subtitle">Nosso Escopo</div>
         <h2 class="section-title">Outras Frentes de Atuação</h2>
+
         <p class="text-content">
-            A infraestrutura tecnológica ideal exige soluções diversificadas. A INFOTEC desenvolve, integra e mantém sistemas complexos para diversas verticais do mercado corporativo.
+            A infraestrutura tecnológica ideal exige soluções diversificadas.
+            A INFOTEC desenvolve, integra e mantém sistemas complexos para diversas
+            verticais do mercado corporativo.
         </p>
-        
+
         <div class="grid-projetos">
             <div class="projeto-item">Sistemas ERP (Gestão Empresarial Integrada)</div>
             <div class="projeto-item">Plataformas SaaS e Aplicações Web Escaláveis</div>
@@ -616,14 +664,26 @@
     </section>
 
     <section id="documentacao" class="bg-light-section" style="text-align: center;">
-        <div class="section-subtitle" style="justify-content: center; display: flex;">Transparência Corporativa</div>
+        <div class="section-subtitle" style="justify-content: center; display: flex;">
+            Transparência Corporativa
+        </div>
+
         <h2 class="section-title">Portal de Documentação</h2>
+
         <p class="text-content" style="margin: 0 auto 40px;">
-            Consulte os manuais de conformidade, normativas de uso e o registro oficial de bens patrimoniais.
+            Consulte os manuais de conformidade, normativas de uso e o registro
+            oficial de bens patrimoniais.
         </p>
-        
+
         <div class="doc-container">
-            <iframe src="../docs/documentacao.html" title="Documentação StockFlow" width="100%" height="700px" style="border: 1px solid var(--border-color); background-color: #fff; border-radius: 8px;"></iframe>
+            <iframe
+                src="../docs/documentacao.html"
+                title="Documentação StockFlow"
+                width="100%"
+                height="700px"
+                style="border: 1px solid var(--border-color); background-color: #fff; border-radius: 8px;">
+            </iframe>
+
             <div style="margin-top: 30px; text-align: center;">
                 <a href="../docs/documentacao.html" class="btn btn-primary">
                     Abrir documentação StockFlow
@@ -634,10 +694,15 @@
 
     <section id="contato" style="text-align: center; padding-bottom: 160px;">
         <h2 class="section-title">Pronto para escalar sua operação?</h2>
+
         <p class="text-content" style="margin: 0 auto 40px;">
-            Entre em contato com a nossa equipe para contratar os nossos serviços e descubra como a INFOTEC pode reestruturar a tecnologia da sua empresa.
+            Entre em contato com a nossa equipe para contratar os nossos serviços
+            e descubra como a INFOTEC pode reestruturar a tecnologia da sua empresa.
         </p>
-        <a class="btn btn-primary" href="infotec-contato.html">Falar com a nossa equipe</a>
+
+        <a class="btn btn-primary" href="infotec-contato.html">
+            Falar com a nossa equipe
+        </a>
     </section>
 
     <footer class="footer">
@@ -647,10 +712,16 @@
                     <div class="logo-icon"></div>
                     <div class="logo-text">INFO<span>TEC</span></div>
                 </div>
-                <p>Engenharia de software voltada para resultados reais, escalabilidade de sistemas e controle absoluto de dados.</p>
+
+                <p>
+                    Engenharia de software voltada para resultados reais,
+                    escalabilidade de sistemas e controle absoluto de dados.
+                </p>
             </div>
+
             <div class="footer-links">
                 <h4>Mapa do Site</h4>
+
                 <ul>
                     <li><a href="#hero">Página Inicial</a></li>
                     <li><a href="#sobre">Institucional</a></li>
@@ -658,49 +729,57 @@
                     <li><a href="#documentacao">Documentações</a></li>
                 </ul>
             </div>
+
+            <!-- RODAPÉ ATUALIZADO -->
             <div class="footer-links">
-                <h4>Atendimento</h4>
-                <p style="margin-bottom: 8px;">Suporte Comercial e Técnico</p>
-                <p style="color: var(--blue-accent); font-weight: 600; font-size: 16px;">contato@infotec.com.br</p>
+                <h4>Contato institucional</h4>
+                <p style="margin-bottom: 8px;">
+                    Fale com nossa equipe INFOTEC
+                </p>
+                <p style="color: var(--blue-accent); font-weight: 600; font-size: 16px;">
+                    contato@infotec.com.br
+                </p>
             </div>
         </div>
+
         <div class="footer-bottom">
             © 2026 INFOTEC SYSTEMS. Todos os direitos reservados.
         </div>
     </footer>
 
-    <!-- Script para gerenciar o menu mobile da INFOTEC -->
+    <!-- MENU MOBILE -->
     <script>
         function toggleMobileMenu() {
-    const navMenu = document.getElementById('navMenu');
-    const menuButton = document.querySelector('.mobile-menu-btn');
+            const navMenu = document.getElementById('navMenu');
+            const menuButton = document.querySelector('.mobile-menu-btn');
 
-    if (navMenu) {
-        const isOpen = navMenu.classList.toggle('active');
+            if (navMenu) {
+                const isOpen = navMenu.classList.toggle('active');
 
-        if (menuButton) {
-            menuButton.setAttribute('aria-expanded', String(isOpen));
-            menuButton.setAttribute(
-                'aria-label',
-                isOpen ? 'Fechar menu de navegação' : 'Abrir menu de navegação'
-            );
+                if (menuButton) {
+                    menuButton.setAttribute('aria-expanded', String(isOpen));
+                    menuButton.setAttribute(
+                        'aria-label',
+                        isOpen ? 'Fechar menu de navegação' : 'Abrir menu de navegação'
+                    );
+                }
+            }
         }
-    }
-}
 
-function closeMobileMenu() {
-    const navMenu = document.getElementById('navMenu');
-    const menuButton = document.querySelector('.mobile-menu-btn');
+        function closeMobileMenu() {
+            const navMenu = document.getElementById('navMenu');
+            const menuButton = document.querySelector('.mobile-menu-btn');
 
-    if (navMenu) {
-        navMenu.classList.remove('active');
-    }
+            if (navMenu) {
+                navMenu.classList.remove('active');
+            }
 
-    if (menuButton) {
-        menuButton.setAttribute('aria-expanded', 'false');
-        menuButton.setAttribute('aria-label', 'Abrir menu de navegação');
-    }
-}
+            if (menuButton) {
+                menuButton.setAttribute('aria-expanded', 'false');
+                menuButton.setAttribute('aria-label', 'Abrir menu de navegação');
+            }
+        }
     </script>
+
 </body>
 </html>
