@@ -2479,7 +2479,7 @@
         if (APP_SCREENS.includes(hash)) {
             openApp(hash);
         } else if (hash === 'login') {
-            window.location.replace('cliente.html');
+            openApp('dashboard');
         } else if (LANDING_ANCHORS.includes(hash)) {
             const landing = document.getElementById('landing');
             if (landing && landing.style.display === 'none') setDisplay(null, 'landing');

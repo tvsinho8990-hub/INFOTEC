@@ -33,14 +33,16 @@ responsáveis.
 | Página | Link |
 |---|---|
 | 🌐 Site institucional INFOTEC | [infotec-delta.vercel.app](https://infotec-delta.vercel.app/) |
-| 🛠️ StockFlow: painel do administrador ("Explorar o sistema") | [pages/index.html](https://infotec-delta.vercel.app/pages/index.html) |
-| 👤 StockFlow: área do cliente | [pages/cliente.html](https://infotec-delta.vercel.app/pages/cliente.html) |
+| 🔑 StockFlow: login único (botão "Entrar") | [pages/index.html#login](https://infotec-delta.vercel.app/pages/index.html#login) |
+| 🛠️ StockFlow: painel (admin e operador) | [pages/index.html](https://infotec-delta.vercel.app/pages/index.html) |
+| 👤 StockFlow: área do usuário (cliente) | [pages/cliente.html](https://infotec-delta.vercel.app/pages/cliente.html) |
 | 🎧 Central de suporte (dentro da área do cliente, com login) | [pages/cliente.html](https://infotec-delta.vercel.app/pages/cliente.html) |
 | 💼 Contato comercial | [pages/infotec-contato.html](https://infotec-delta.vercel.app/pages/infotec-contato.html) |
 | 🎨 Protótipo (Figma) | [StockFlow web interface](https://www.figma.com/make/IZcm6AmFR2OD0CvWAif1tA/StockFlow-web-interface-design?p=f&fullscreen=1) |
 
-Navegação: **INFOTEC → "Acessar Plataforma StockFlow" → "Explorar o sistema"
-(administrador) ou "Área do cliente" (cliente)**.
+Navegação: **INFOTEC → "Entrar no StockFlow" → e-mail e senha**. O login é
+um só: o sistema lê a função da conta e abre o painel (admin e operador) ou a
+área do usuário (cliente).
 
 ## Stack tecnológica
 

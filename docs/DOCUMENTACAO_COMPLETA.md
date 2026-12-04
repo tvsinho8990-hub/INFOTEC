@@ -832,9 +832,9 @@ supabase-js → API REST → PostgreSQL. Roda no sistema online com uma conta
 
 | ID | Cenário | Passos | Resultado esperado | Resultado |
 |---|---|---|---|---|
-| CT01 | Login do admin | "Explorar o sistema" → e-mail e senha do admin | Abre o painel com o nome do admin | |
+| CT01 | Login do admin | "Entrar" → e-mail e senha do admin | Abre o painel com o nome do admin | |
 | CT02 | Senha errada | Login com senha inválida | "E-mail ou senha inválidos." e continua na tela de login | |
-| CT03 | Login do cliente pelo painel | Conta `client` em "Explorar o sistema" | É levado à área do cliente | |
+| CT03 | Login único com conta de cliente | Conta `client` em "Entrar" | É levado à área do cliente | |
 | CT04 | Admin na área do cliente | Conta `admin` em `cliente.html` | É levado ao painel | |
 | CT05 | Sessão persistente | Login → recarregar a página (F5) | Continua logado | |
 | CT06 | Logout | "Sair da conta" → recarregar | Volta para o login | |
@@ -928,8 +928,9 @@ multiplique por 2,5. O resultado vai de 0 a 100; acima de 68 é considerado bom.
 ### 22.1 Online
 
 - **Sistema:** https://infotec-delta.vercel.app
-- **Administrador:** https://infotec-delta.vercel.app/pages/index.html → "Explorar o sistema"
-- **Cliente:** https://infotec-delta.vercel.app/pages/cliente.html
+- **Login único:** https://infotec-delta.vercel.app/pages/index.html → "Entrar". A
+  função da conta decide a área: admin e operador vão para o painel; cliente
+  vai para a área do usuário (`pages/cliente.html`).
 
 A **Vercel** publica automaticamente a branch `main`, com preset `Other`, sem
 build e sem variáveis de ambiente. Fluxo da equipe: commit e push na `dev` →
