@@ -1,158 +1,186 @@
-﻿# INFOTEC | StockFlow
+﻿# INFOTEC
+# StockFlow - Software House iPhone-7
 
-Sistema web para gerenciamento de patrimônio, estoque e movimentações, desenvolvido no contexto do projeto INFOTEC.
+**Problema:** Dificuldade no controle de bens patrimoniais, estoque e movimentações.
+**Público-alvo:** Empresas que precisam rastrear equipamentos, materiais e responsáveis.
 
-## 1. Sobre o projeto
+[![Deploy GitHub Pages](https://github.com/tvsinho8990-hub/INFOTEC/actions/workflows/pages.yml/badge.svg?branch=dev)](https://github.com/tvsinho8990-hub/INFOTEC/actions/workflows/pages.yml)
 
-O StockFlow tem como objetivo facilitar o controle de bens patrimoniais e produtos em estoque, permitindo acompanhar registros, movimentações e informações administrativas.
-O projeto inclui uma área do cliente separada em `pages/cliente.html`, com acesso individual aos patrimônios e movimentações associados ao perfil autenticado.
+### 🔗 Links do Projeto
 
-## 2. Tecnologias
+* **🌐 Sistema online (GitHub Pages):** https://tvsinho8990-hub.github.io/INFOTEC/
+* **Painel StockFlow (admin):** https://tvsinho8990-hub.github.io/INFOTEC/pages/index.html
+* **Área do cliente:** https://tvsinho8990-hub.github.io/INFOTEC/pages/cliente.html
+* **Suporte:** https://tvsinho8990-hub.github.io/INFOTEC/pages/Indexsup.html
+* **Protótipo (Figma):** https://www.figma.com/make/IZcm6AmFR2OD0CvWAif1tA/StockFlow-web-interface-design?p=f&fullscreen=1
 
-- HTML5
-- CSS3
-- JavaScript
-- Supabase (PostgreSQL, Auth e Storage)
-- LocalStorage para dados de demonstração/fallback
-- Google Fonts
+## Stack Tecnológica
 
-## 3. Estrutura do projeto
+### Front-end
+
+![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
+![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
+
+### Back-end (BaaS)
+
+![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)
+![Supabase Auth](https://img.shields.io/badge/Supabase_Auth-1F1F1F?style=for-the-badge&logo=supabase&logoColor=3FCF8E)
+![Supabase Storage](https://img.shields.io/badge/Supabase_Storage-1F1F1F?style=for-the-badge&logo=supabase&logoColor=3FCF8E)
+
+### Banco de dados
+
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Row Level Security](https://img.shields.io/badge/RLS-Row_Level_Security-336791?style=for-the-badge&logo=postgresql&logoColor=white)
+
+### Hospedagem e deploy
+
+![GitHub Pages](https://img.shields.io/badge/GitHub_Pages-222222?style=for-the-badge&logo=githubpages&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
+
+### Versionamento e ferramentas
+
+![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
+![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)
+![VS Code](https://img.shields.io/badge/VS_Code-007ACC?style=for-the-badge)
+![Node.js](https://img.shields.io/badge/Node.js-testes-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Supabase CLI](https://img.shields.io/badge/Supabase_CLI-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)
+
+---
+
+## Sobre o projeto
+
+O StockFlow é um sistema web para controle de bens patrimoniais, estoque e
+movimentações, desenvolvido no contexto do projeto INFOTEC.
+
+- **Painel administrativo** (`pages/index.html`): patrimônios, cautelas,
+  transferências, devoluções, manutenção, baixa, estoque, auditoria e caixa de
+  entrada comercial. Acesso para perfis `admin` e `operator`.
+- **Área do cliente** (`pages/cliente.html`): cada cliente vê apenas os
+  patrimônios e movimentações ligados ao próprio perfil.
+- **Suporte e contato** (`pages/Indexsup.html`, `pages/infotec-contato.html`):
+  formulários públicos com protocolo e anexos em bucket privado.
+
+## Arquitetura
 
 ```text
-INFOTEC-integracao/
+Navegador (HTML/CSS/JS estático no GitHub Pages)
+        │  supabase-js + chave pública (publishable)
+        ▼
+Supabase
+ ├── Auth ........ login por e-mail e senha
+ ├── PostgreSQL .. tabelas + RLS (cada perfil só acessa o que pode)
+ ├── Triggers .... estoque, movimentações, auditoria e criação de perfil
+ └── Storage ..... bucket privado support-attachments
+```
+
+Não existe servidor próprio: as regras de acesso ficam no banco (RLS). O site
+usa somente a chave **pública**; a chave `service_role`/`secret` nunca vai para
+o código.
+
+### Perfis de acesso
+
+| Papel | Acesso |
+|---|---|
+| `admin` | Painel completo, gestão de usuários e auditoria |
+| `operator` | Painel operacional (patrimônio, estoque, movimentações) |
+| `client` | Somente a área do cliente com os próprios dados |
+
+Todo usuário criado no Supabase Auth recebe automaticamente um perfil `client`
+(trigger `handle_new_user`). Para promover a admin:
+
+```sql
+update public.profiles p
+set role = 'admin'
+from auth.users u
+where u.id = p.id and lower(u.email) = lower('email@exemplo.com');
+```
+
+## Estrutura do projeto
+
+```text
+INFOTEC/
+├── .github/workflows/pages.yml   # deploy automático no GitHub Pages
 ├── assets/
 │   ├── css/
 │   └── js/
-├── docs/
-│   └── documentacao.html
-├── pages/
-│   ├── index.html
-│   ├── cliente.html
-│   ├── infotec.html
-│   ├── Indexsup.html
-│   └── infotec-contato.html
-├── .gitignore
-├── index.html
-└── README.md
+│       ├── supabase-config.js    # URL + chave pública do Supabase
+│       ├── supabase-client.js
+│       ├── supabase-service.js   # todas as chamadas ao banco
+│       ├── app.js                # painel administrativo
+│       └── client-portal.js      # área do cliente
+├── docs/                         # documentação e guia do Supabase
+├── pages/                        # telas do sistema
+├── supabase/
+│   ├── migrations/               # schema versionado do banco
+│   └── seed.sql                  # dados de demonstração
+├── tests/forms.test.cjs
+└── index.html
 ```
 
-## 4. Requisitos para utilização
+## Como rodar localmente
 
-- Navegador atualizado, como Google Chrome, Microsoft Edge ou Firefox.
-- Conexão com a internet para carregar as fontes externas.
-- Visual Studio Code é recomendado para edição dos arquivos.
+1. Clone o repositório e entre na branch `dev`:
+   ```bash
+   git clone https://github.com/tvsinho8990-hub/INFOTEC.git
+   cd INFOTEC
+   git checkout dev
+   ```
+2. Abra a pasta no VS Code e rode `index.html` com a extensão **Live Server**.
 
-A versão web atual não exige instalação de Node.js ou dependências para sua utilização básica.
+Não abra os arquivos por `file://`: o login depende de uma origem HTTP/HTTPS.
+O site local já usa o mesmo banco Supabase do ambiente online.
 
-## 5. Como executar localmente
+### Testes
 
-1. Baixe ou clone o repositório para seu computador.
-2. Abra a pasta INFOTEC-integracao.
-3. Execute um servidor local, como o Live Server do Visual Studio Code.
-4. Abra a URL local apresentada pelo servidor.
+```bash
+node --test tests/forms.test.cjs
+```
 
-A página inicial redireciona para a apresentação da INFOTEC. Não abra os
-arquivos usando `file://`, pois o login e os redirecionamentos dependem de uma
-origem HTTP/HTTPS.
+## Como subir online (deploy)
 
-### Acessar diretamente as páginas
+O deploy é automático pelo **GitHub Actions**: todo `git push` nas branches
+`dev` ou `main` roda os testes e publica o site no GitHub Pages.
 
-| Página | Caminho |
-|---|---|
-| Portal INFOTEC | `pages/infotec.html` |
-| Aplicação StockFlow | `pages/index.html` |
-| Área do cliente StockFlow | `pages/cliente.html` |
-| Suporte | `pages/Indexsup.html` |
-| Contato | `pages/infotec-contato.html` |
-| Documentação | `docs/documentacao.html` |
+```bash
+git add .
+git commit -m "descrição da mudança"
+git push origin dev
+```
 
-### Execução com Visual Studio Code
+Em 1 a 2 minutos a nova versão aparece em
+https://tvsinho8990-hub.github.io/INFOTEC/. O andamento fica na aba
+**Actions** do repositório.
 
-1. Abra a pasta do projeto no Visual Studio Code.
-2. Instale a extensão Live Server, caso ainda não esteja instalada.
-3. Clique com o botão direito em `index.html`.
-4. Selecione **Open with Live Server**.
+> Configuração única (já feita): **Settings → Pages → Build and deployment →
+> Source: GitHub Actions**.
 
-## 6. Armazenamento de dados
+### Mudanças no banco de dados
 
-A integração Supabase configurada é a fonte central dos dados e da autenticação:
+Alterações de tabelas, políticas e triggers são feitas por migrations em
+`supabase/migrations/` e aplicadas com o Supabase CLI:
 
-- O Supabase Auth valida a sessão e o perfil de cada usuário.
-- Patrimônio, estoque, movimentações e solicitações são persistidos no banco.
-- Anexos de suporte ficam em bucket privado.
+```bash
+npx supabase login
+npx supabase link --project-ref jnwjhnxvrixhybrnkumb
+npx supabase db push --remote
+```
 
-O `localStorage` oferece dados de demonstração/fallback para os módulos que o
-suportam; esses dados não são sincronizados entre computadores. O
-`sessionStorage` pode guardar informações de apresentação da sessão, mas não
-autentica usuários nem substitui as políticas RLS.
+Guia completo: [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
 
-Consulte [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) para configurar uma
-instância. Sem Supabase, os formulários podem guardar solicitações localmente,
-mas o painel autenticado e o portal do cliente não ficam disponíveis.
+## Segurança
 
-Evite utilizar informações pessoais ou corporativas reais em ambientes de demonstração.
+- Nunca publique a chave `service_role`/`secret` nem arquivos `.env`.
+- O arquivo `supabase-config.js` contém apenas a URL e a chave pública.
+- As permissões são garantidas pelas políticas RLS no banco, não pelo front-end.
+- Use contas e dados de demonstração em testes e troque senhas fracas antes de
+  usar o sistema com dados reais.
 
-## 7. Configurações e segurança
+## Documentação complementar
 
-- Não compartilhe arquivos `.env` ou credenciais.
-- Não publique cópias de bancos de dados ou arquivos com informações privadas.
-- Preserve o arquivo `.gitignore`.
-- Não apague os dados locais sem verificar previamente sua necessidade.
-- Utilize contas e informações de demonstração durante testes.
-
-## 8. Links do projeto
-
-- **Protótipo Figma:** https://www.figma.com/make/IZcm6AmFR2OD0CvWAif1tA/StockFlow-web-interface-design?p=f&fullscreen=1
-- **Aplicação Vercel:** https://stockfloww-khe521w9d-yasmingegalvaos-projects.vercel.app/
-- **GitHub Pages:** https://gutomedeiross.github.io/StockFlow/
-
-## 9. Manutenção
-
-1. Preserve a estrutura de pastas.
-2. Mantenha os caminhos dos arquivos CSS e JavaScript.
-3. Faça alterações na branch de desenvolvimento.
-4. Revise as modificações antes de criar um commit.
-5. Execute `node --test tests/forms.test.cjs` antes de publicar.
-
-## 10. Documentação complementar
-
-Consulte `docs/documentacao.html` para informações institucionais, diretrizes de uso, padrões de engenharia e canais de atendimento da INFOTEC.
-
-## 11. Estado da integração Supabase
-
-A instância Supabase deste projeto foi configurada e validada, incluindo o
-esquema, as políticas de acesso, os gatilhos, os dados iniciais e o bucket
-privado de anexos. A publicação pessoal também já está ativa no GitHub Pages.
-
-O roteiro abaixo serve para configurar ou revisar outra instância; não representa
-pendências da publicação atual.
-
-Checklist para uma nova instância:
-
-- [ ] executar a migração atualizada no SQL Editor;
-- [ ] executar o seed atualizado;
-- [ ] executar `supabase/verify.sql`;
-- [ ] executar `supabase/test.sql`;
-- [ ] testar login, patrimônio, estoque, suporte e anexos;
-- [ ] confirmar os dados em `Table Editor` e `audit_logs`;
-- [ ] configurar backups no projeto Supabase;
-- [ ] configurar o domínio público em Authentication;
-- [ ] testar novamente após publicar em HTTPS.
-
-## 12. Publicação no GitHub Pages
-
-O repositório inclui o workflow [.github/workflows/pages.yml](.github/workflows/pages.yml).
-
-Após enviar as alterações para a branch `main`:
-
-1. Abra o repositório no GitHub.
-2. Vá em **Settings → Pages**.
-3. Em **Build and deployment**, selecione **GitHub Actions**.
-4. Aguarde a execução do workflow **Deploy GitHub Pages**.
-5. Abra a URL exibida pelo ambiente `github-pages`.
-
-O arquivo público [supabase-config.js](assets/js/supabase-config.js) contém apenas
-a URL e a chave pública do Supabase. Ele não contém `service_role` ou `secret`.
+- [docs/documentacao.html](docs/documentacao.html): informações institucionais e padrões da INFOTEC.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): arquitetura do sistema.
+- [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md): configuração do banco.
 
 ---
 
