@@ -1,0 +1,29 @@
+# Dependências e caches
+node_modules/
+.cache/
+dist/
+
+# Logs
+*.log
+
+# Ambiente local
+.env
+.env.*
+!.env.example
+
+# Sistema operacional e editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
+
+# Dados locais do StockFlow
+*.db
+*.db-*
+stockflow-appstate.json
+
+# Backups locais de manutencao
+*.backup*
+
+# Supabase CLI (estado local do link)
+supabase/.temp/
