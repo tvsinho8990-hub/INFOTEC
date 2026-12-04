@@ -37,7 +37,7 @@ window.STOCKFLOW_DEFAULT_STATE = {
             "categoria": "Informática",
             "responsavel": "—",
             "status": "Manutenção",
-            "conservacao": "Necessita manutenção",
+            "conservacao": "Ruim",
             "dataCadastro": "2026-08-25"
         },
         {
@@ -270,6 +270,23 @@ window.STOCKFLOW_DEFAULT_STATE = {
             "usuario": "anderson",
             "nome": "Anderson",
             "departamento": "Financeiro"
+        }
+    ],
+    "manutencoes": [
+        {
+            "id": "mnt-pt-0004-001",
+            "assetId": "PT-0004",
+            "patrimonioCodigo": "PT-0004",
+            "patrimonioDescricao": "Computador Desktop",
+            "patrimonioCategoria": "Informática",
+            "patrimonioConservacao": "Ruim",
+            "responsavel": "—",
+            "departamento": "—",
+            "statusAnterior": "Disponível",
+            "problema": "Manutenção preventiva e verificação de hardware.",
+            "status": "Em manutenção",
+            "dataAbertura": "2026-09-02",
+            "dataConclusao": null
         }
     ]
 };

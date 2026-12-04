@@ -8,7 +8,7 @@ tables_check as (
   where table_schema = 'public'
     and table_name in (
       'departments', 'profiles', 'asset_categories', 'assets',
-      'asset_movements', 'stock_categories', 'stock_items',
+      'asset_movements', 'asset_maintenances', 'stock_categories', 'stock_items',
       'stock_movements', 'support_requests', 'contact_requests',
       'audit_logs'
     )
