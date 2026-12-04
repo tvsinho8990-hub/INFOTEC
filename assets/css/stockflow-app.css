@@ -27,7 +27,8 @@ body{
 
 button,
 input,
-select{
+select,
+textarea{
     font-family:inherit;
 }
 
@@ -697,6 +698,11 @@ footer{
     background:#fff5df;
 }
 
+.status.waiting{
+    color:#2b4c7e;
+    background:#e8f0fe;
+}
+
 .form{
     background:white;
     border:1px solid var(--border);
@@ -728,18 +734,34 @@ footer{
 }
 
 .field input,
-.field select{
+.field select,
+.field textarea{
     border:1px solid #dce2e9;
     padding:12px;
     border-radius:6px;
     outline:none;
     color:var(--text);
     background:#fff;
+    font-size:14px;
+}
+
+.field textarea{
+    resize:vertical;
+    min-height:92px;
+    line-height:1.5;
 }
 
 .field input:focus,
-.field select:focus{
+.field select:focus,
+.field textarea:focus{
     border-color:var(--blue);
+}
+
+.field input[readonly],
+.field select:disabled{
+    background:#f4f6f9;
+    color:#52627a;
+    cursor:not-allowed;
 }
 
 .form-actions{
@@ -1577,4 +1599,307 @@ a.back-button{text-decoration:none;display:inline-block}
     color:var(--text);
     white-space:pre-wrap;
     overflow-wrap:anywhere;
+}
+
+/* =========================
+   AÇÕES EM TABELA E MANUTENÇÃO
+========================= */
+
+.box-header-wrap{
+    flex-wrap:wrap;
+    gap:12px;
+}
+
+.maintenance-filters{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+}
+
+.maintenance-filters select,
+.maintenance-filters input{
+    border:1px solid #dce2e9;
+    border-radius:6px;
+    padding:8px 11px;
+    font-size:13px;
+    color:var(--text);
+    background:#fff;
+    outline:none;
+}
+
+.maintenance-filters input{
+    min-width:220px;
+}
+
+.table-actions{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    flex-wrap:wrap;
+}
+
+.btn-sm{
+    padding:6px 10px;
+    font-size:12px;
+    border-radius:6px;
+    font-weight:600;
+    white-space:nowrap;
+}
+
+.secondary-button.btn-sm{
+    border:1px solid var(--border);
+    background:#fff;
+    color:var(--navy);
+}
+
+.secondary-button.btn-sm:hover{
+    border-color:var(--blue);
+    color:var(--blue);
+}
+
+.warning-button{
+    border:1px solid #f0c975;
+    background:#fff8e6;
+    color:#8f5d00;
+}
+
+.warning-button:hover:not(:disabled){
+    background:#ffefc7;
+    border-color:#e0ac42;
+}
+
+.danger-button{
+    border:1px solid #f2c4c4;
+    background:#fff5f5;
+    color:#b52f2f;
+}
+
+.danger-button:hover:not(:disabled){
+    background:#fde8e8;
+    border-color:#e39b9b;
+}
+
+.table-actions button:disabled{
+    opacity:.5;
+    cursor:not-allowed;
+    transform:none;
+    box-shadow:none;
+}
+
+.sf-status-select{
+    border:1px solid #dce2e9;
+    border-radius:6px;
+    padding:6px 8px;
+    font-size:12px;
+    color:var(--text);
+    background:#fff;
+}
+
+/* =========================
+   MODAIS
+========================= */
+
+.sf-modal[hidden]{
+    display:none;
+}
+
+.sf-modal{
+    position:fixed;
+    inset:0;
+    z-index:100;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+}
+
+.sf-modal-backdrop{
+    position:absolute;
+    inset:0;
+    background:rgba(16, 35, 63, .46);
+    backdrop-filter:blur(2px);
+}
+
+.sf-modal-dialog{
+    position:relative;
+    width:100%;
+    max-width:640px;
+    max-height:90vh;
+    overflow-y:auto;
+    background:#fff;
+    border:1px solid var(--border);
+    border-radius:12px;
+    box-shadow:0 24px 64px rgba(16, 35, 63, .22);
+}
+
+.sf-modal-dialog-lg{
+    max-width:720px;
+}
+
+.sf-modal-header{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:16px;
+    padding:22px 24px 18px;
+    border-bottom:1px solid var(--border);
+}
+
+.sf-modal-header h2{
+    font-family:"Manrope",sans-serif;
+    font-size:20px;
+    color:var(--navy);
+}
+
+.sf-modal-header p{
+    margin-top:4px;
+    font-size:13px;
+    color:var(--muted);
+}
+
+.sf-modal-close{
+    border:1px solid var(--border);
+    background:#fff;
+    color:#52627a;
+    width:32px;
+    height:32px;
+    border-radius:7px;
+    font-size:20px;
+    line-height:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+}
+
+.sf-modal-close:hover{
+    border-color:var(--blue);
+    color:var(--blue);
+}
+
+.sf-modal-body{
+    padding:22px 24px;
+}
+
+.sf-modal-footer{
+    padding:16px 24px;
+    border-top:1px solid var(--border);
+    background:#fafbfd;
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+}
+
+.sf-section-label{
+    font-size:11px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:1px;
+    color:#8a97a8;
+    margin-bottom:10px;
+}
+
+.sf-detail-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+}
+
+.sf-detail-item{
+    background:#f8fafc;
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:12px 14px;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+}
+
+.sf-detail-item.sf-detail-full{
+    grid-column:1 / -1;
+}
+
+.sf-detail-item small{
+    font-size:11px;
+    font-weight:600;
+    color:var(--muted);
+}
+
+.sf-detail-item strong{
+    font-size:14px;
+    color:var(--navy);
+}
+
+.sf-detail-sub{
+    font-size:12px;
+    color:var(--muted);
+}
+
+.sf-problem-box{
+    font-size:13px;
+    line-height:1.6;
+    color:var(--text);
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+}
+
+.sf-inline-notice{
+    margin-top:14px;
+    padding:11px 14px;
+    border-radius:7px;
+    background:#eef5ff;
+    border:1px solid #d5e5ff;
+    color:#214e8f;
+    font-size:12px;
+    line-height:1.5;
+}
+
+.sf-status-update-bar{
+    display:flex;
+    align-items:flex-end;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.sf-history-list{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.sf-history-item{
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:10px 14px;
+    background:#fff;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:12px;
+    font-size:12px;
+}
+
+.sf-history-item.is-current{
+    border-color:#b6d0fa;
+    background:#f7faff;
+}
+
+.sf-history-item p{
+    margin-top:4px;
+    color:#45556d;
+    line-height:1.4;
+}
+
+@media(max-width:650px){
+    .sf-detail-grid{
+        grid-template-columns:1fr;
+    }
+    .sf-detail-item.sf-detail-full{
+        grid-column:auto;
+    }
+    .maintenance-filters input{
+        min-width:0;
+        width:100%;
+    }
 }
