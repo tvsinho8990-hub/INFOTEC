@@ -1,20 +1,41 @@
-﻿# INFOTEC
-# StockFlow - Software House iPhone-7
+﻿# StockFlow · INFOTEC
 
-**Problema:** Dificuldade no controle de bens patrimoniais, estoque e movimentações.
-**Público-alvo:** Empresas que precisam rastrear equipamentos, materiais e responsáveis.
+> Sistema web de controle de patrimônio, estoque e movimentações, desenvolvido
+> pela **Software House iPhone-7** no projeto INFOTEC.
 
 [![Deploy GitHub Pages](https://github.com/tvsinho8990-hub/INFOTEC/actions/workflows/pages.yml/badge.svg?branch=dev)](https://github.com/tvsinho8990-hub/INFOTEC/actions/workflows/pages.yml)
 
-### 🔗 Links do Projeto
+**Problema:** empresas têm dificuldade em saber onde estão seus bens, quem é o
+responsável por cada um e quanto há em estoque.
+**Público-alvo:** empresas que precisam rastrear equipamentos, materiais e
+responsáveis.
 
-* **🌐 Sistema online (GitHub Pages):** https://tvsinho8990-hub.github.io/INFOTEC/
-* **Painel StockFlow (admin):** https://tvsinho8990-hub.github.io/INFOTEC/pages/index.html
-* **Área do cliente:** https://tvsinho8990-hub.github.io/INFOTEC/pages/cliente.html
-* **Suporte:** https://tvsinho8990-hub.github.io/INFOTEC/pages/Indexsup.html
-* **Protótipo (Figma):** https://www.figma.com/make/IZcm6AmFR2OD0CvWAif1tA/StockFlow-web-interface-design?p=f&fullscreen=1
+## Sumário
 
-## Stack Tecnológica
+- [Links do projeto](#links-do-projeto)
+- [Stack tecnológica](#stack-tecnológica)
+- [Como o sistema funciona](#como-o-sistema-funciona)
+- [Arquitetura](#arquitetura)
+- [Perfis de acesso](#perfis-de-acesso)
+- [Estrutura do projeto](#estrutura-do-projeto)
+- [Como rodar localmente](#como-rodar-localmente)
+- [Como subir online (deploy)](#como-subir-online-deploy)
+- [Banco de dados e migrations](#banco-de-dados-e-migrations)
+- [Segurança](#segurança)
+- [Documentação complementar](#documentação-complementar)
+
+## Links do projeto
+
+| Página | Link |
+|---|---|
+| 🌐 Site institucional | [tvsinho8990-hub.github.io/INFOTEC](https://tvsinho8990-hub.github.io/INFOTEC/) |
+| 🛠️ Painel StockFlow (admin/operador) | [pages/index.html](https://tvsinho8990-hub.github.io/INFOTEC/pages/index.html) |
+| 👤 Área do cliente | [pages/cliente.html](https://tvsinho8990-hub.github.io/INFOTEC/pages/cliente.html) |
+| 🎧 Suporte técnico | [pages/Indexsup.html](https://tvsinho8990-hub.github.io/INFOTEC/pages/Indexsup.html) |
+| 💼 Contato comercial | [pages/infotec-contato.html](https://tvsinho8990-hub.github.io/INFOTEC/pages/infotec-contato.html) |
+| 🎨 Protótipo (Figma) | [StockFlow web interface](https://www.figma.com/make/IZcm6AmFR2OD0CvWAif1tA/StockFlow-web-interface-design?p=f&fullscreen=1) |
+
+## Stack tecnológica
 
 ### Front-end
 
@@ -46,20 +67,37 @@
 ![Node.js](https://img.shields.io/badge/Node.js-testes-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
 ![Supabase CLI](https://img.shields.io/badge/Supabase_CLI-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)
 
----
+## Como o sistema funciona
 
-## Sobre o projeto
+O sistema tem quatro frentes, todas ligadas ao mesmo banco no Supabase:
 
-O StockFlow é um sistema web para controle de bens patrimoniais, estoque e
-movimentações, desenvolvido no contexto do projeto INFOTEC.
+1. **Site institucional** (`pages/infotec.html`): é a porta de entrada. A raiz
+   do site (`index.html`) redireciona para ele.
+2. **Painel StockFlow** (`pages/index.html`): o funcionário faz login e gerencia
+   o dia a dia:
+   - **Patrimônio:** cadastro e edição de bens.
+   - **Cautela, transferência e devolução:** registra quem está com cada bem.
+   - **Manutenção e baixa:** acompanha consertos e retira bens de uso.
+   - **Estoque:** entradas, saídas, histórico e alerta de estoque mínimo.
+   - **Auditoria:** cada operação importante fica registrada em `audit_logs`.
+   - **Caixa de entrada comercial:** pedidos recebidos pelo formulário de contato.
+3. **Área do cliente** (`pages/cliente.html`): o cliente faz login e vê apenas
+   os patrimônios e movimentações ligados a ele.
+4. **Suporte e contato** (`pages/Indexsup.html` e `pages/infotec-contato.html`):
+   formulários públicos, sem login. O suporte gera um número de protocolo e
+   aceita anexos, guardados em um bucket privado.
 
-- **Painel administrativo** (`pages/index.html`): patrimônios, cautelas,
-  transferências, devoluções, manutenção, baixa, estoque, auditoria e caixa de
-  entrada comercial. Acesso para perfis `admin` e `operator`.
-- **Área do cliente** (`pages/cliente.html`): cada cliente vê apenas os
-  patrimônios e movimentações ligados ao próprio perfil.
-- **Suporte e contato** (`pages/Indexsup.html`, `pages/infotec-contato.html`):
-  formulários públicos com protocolo e anexos em bucket privado.
+### Fluxo de um usuário novo
+
+```text
+Cadastro no Supabase Auth
+        │  trigger handle_new_user
+        ▼
+Perfil criado como "client"  ──►  acessa só a Área do cliente
+        │  admin promove o perfil (SQL abaixo)
+        ▼
+"operator" ou "admin"        ──►  acessa o Painel StockFlow
+```
 
 ## Arquitetura
 
@@ -78,16 +116,15 @@ Não existe servidor próprio: as regras de acesso ficam no banco (RLS). O site
 usa somente a chave **pública**; a chave `service_role`/`secret` nunca vai para
 o código.
 
-### Perfis de acesso
+## Perfis de acesso
 
 | Papel | Acesso |
 |---|---|
 | `admin` | Painel completo, gestão de usuários e auditoria |
 | `operator` | Painel operacional (patrimônio, estoque, movimentações) |
-| `client` | Somente a área do cliente com os próprios dados |
+| `client` | Somente a área do cliente, com os próprios dados |
 
-Todo usuário criado no Supabase Auth recebe automaticamente um perfil `client`
-(trigger `handle_new_user`). Para promover a admin:
+Para promover um usuário a admin, rode no SQL Editor do Supabase:
 
 ```sql
 update public.profiles p
@@ -100,22 +137,24 @@ where u.id = p.id and lower(u.email) = lower('email@exemplo.com');
 
 ```text
 INFOTEC/
-├── .github/workflows/pages.yml   # deploy automático no GitHub Pages
+├── .github/workflows/pages.yml   # testes + deploy automático no GitHub Pages
 ├── assets/
-│   ├── css/
+│   ├── css/                      # estilos compartilhados
 │   └── js/
 │       ├── supabase-config.js    # URL + chave pública do Supabase
-│       ├── supabase-client.js
+│       ├── supabase-client.js    # cria o cliente do Supabase
 │       ├── supabase-service.js   # todas as chamadas ao banco
 │       ├── app.js                # painel administrativo
-│       └── client-portal.js      # área do cliente
+│       ├── client-portal.js      # área do cliente
+│       ├── support.js            # formulário de suporte
+│       └── infotec-contact.js    # formulário de contato comercial
 ├── docs/                         # documentação e guia do Supabase
 ├── pages/                        # telas do sistema
 ├── supabase/
 │   ├── migrations/               # schema versionado do banco
 │   └── seed.sql                  # dados de demonstração
-├── tests/forms.test.cjs
-└── index.html
+├── tests/forms.test.cjs          # testes dos formulários
+└── index.html                    # redireciona para o site institucional
 ```
 
 ## Como rodar localmente
@@ -128,8 +167,8 @@ INFOTEC/
    ```
 2. Abra a pasta no VS Code e rode `index.html` com a extensão **Live Server**.
 
-Não abra os arquivos por `file://`: o login depende de uma origem HTTP/HTTPS.
-O site local já usa o mesmo banco Supabase do ambiente online.
+> Não abra os arquivos por `file://`: o login depende de uma origem HTTP/HTTPS.
+> O site local usa o mesmo banco Supabase do ambiente online.
 
 ### Testes
 
@@ -139,11 +178,12 @@ node --test tests/forms.test.cjs
 
 ## Como subir online (deploy)
 
-O deploy é automático pelo **GitHub Actions**: todo `git push` nas branches
-`dev` ou `main` roda os testes e publica o site no GitHub Pages.
+O deploy é automático pelo **GitHub Actions**: a cada `git push` nas branches
+`dev` ou `main`, o workflow roda os testes e publica o site no GitHub Pages.
 
 ```bash
-git add .
+git status                      # confira o que mudou
+git add <arquivos alterados>    # nunca adicione .env ou chaves
 git commit -m "descrição da mudança"
 git push origin dev
 ```
@@ -152,10 +192,19 @@ Em 1 a 2 minutos a nova versão aparece em
 https://tvsinho8990-hub.github.io/INFOTEC/. O andamento fica na aba
 **Actions** do repositório.
 
-> Configuração única (já feita): **Settings → Pages → Build and deployment →
-> Source: GitHub Actions**.
+**Configuração necessária no GitHub (uma vez):**
 
-### Mudanças no banco de dados
+- **Settings → Pages → Build and deployment → Source:** `GitHub Actions`.
+- **Settings → Environments → github-pages:** permitir deploy das branches
+  `main` e `dev`.
+
+**Configuração necessária no Supabase (uma vez):**
+
+- **Authentication → URL Configuration:** cadastrar
+  `https://tvsinho8990-hub.github.io/INFOTEC/` em *Site URL* e em
+  *Redirect URLs*.
+
+## Banco de dados e migrations
 
 Alterações de tabelas, políticas e triggers são feitas por migrations em
 `supabase/migrations/` e aplicadas com o Supabase CLI:
@@ -178,10 +227,11 @@ Guia completo: [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
 
 ## Documentação complementar
 
-- [docs/documentacao.html](docs/documentacao.html): informações institucionais e padrões da INFOTEC.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): arquitetura do sistema.
 - [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md): configuração do banco.
+- [docs/documentacao.html](docs/documentacao.html): informações institucionais e padrões da INFOTEC.
+- [production-checklist.md](production-checklist.md): checklist antes de ir para produção.
 
 ---
 
-**Projeto INFOTEC | StockFlow**
+**Projeto INFOTEC · StockFlow** · Software House iPhone-7
