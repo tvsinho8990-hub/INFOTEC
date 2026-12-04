@@ -16,7 +16,7 @@
     const STATUS_PATRIMONIO = ['Disponível', 'Cautelado', 'Manutenção', 'Baixado'];
     const STATUS_MANUTENCAO = ['Em espera', 'Em manutenção', 'Concluído'];
     const ACOES = ['Cautela', 'Transferência', 'Devolução', 'Manutenção', 'Baixa'];
-    const APP_SCREENS = ['dashboard', 'patrimonios', 'cadastro-patrimonio', 'manutencoes', 'usuarios', 'cadastro-usuario', 'estoque', 'movimentacoes', 'solicitacoes-contato', 'suporte'];
+    const APP_SCREENS = ['dashboard', 'patrimonios', 'cadastro-patrimonio', 'manutencoes', 'filtros', 'usuarios', 'cadastro-usuario', 'estoque', 'movimentacoes', 'solicitacoes-contato', 'suporte'];
     const DEFAULT_STATE = window.STOCKFLOW_DEFAULT_STATE;
 
     /* ---------- utilitários ---------- */
@@ -792,6 +792,134 @@
             .some((campo) => semAcento(campo).includes(busca)));
     }
 
+    /* ---------- tela de filtros de equipamentos ---------- */
+
+    // Situações que a tela de filtros separa (os baixados aparecem em "Todos").
+    const SITUACOES_FILTRO = ['Disponível', 'Cautelado', 'Manutenção'];
+    const soLetrasENumeros = (s) => semAcento(s).replace(/[^a-z0-9]/g, '');
+    const filtrosEquipamento = { status: '', tombo: '', usuario: '', categoria: '' };
+
+    // Filtra por situação, tombo (número de patrimônio), usuário responsável
+    // (nome ou matrícula) e categoria. Todos os critérios são combinados (E).
+    function filtrarEquipamentos(lista, filtros = {}, usuarios = []) {
+        const tombo = soLetrasENumeros(filtros.tombo);
+        const usuario = semAcento(filtros.usuario);
+        const nomesDaMatricula = usuario
+            ? usuarios.filter((u) => semAcento(u.matricula) === usuario).map((u) => semAcento(u.nome))
+            : [];
+        return lista.filter((item) => {
+            if (filtros.status && item.status !== filtros.status) return false;
+            if (filtros.categoria && item.categoria !== filtros.categoria) return false;
+            if (tombo && !soLetrasENumeros(item.codigo).includes(tombo)) return false;
+            if (usuario) {
+                const responsavel = item.responsavel === SEM_RESPONSAVEL ? '' : semAcento(item.responsavel);
+                if (!responsavel) return false;
+                if (!responsavel.includes(usuario) && !nomesDaMatricula.includes(responsavel)) return false;
+            }
+            return true;
+        });
+    }
+
+    function renderFiltros() {
+        const tabela = document.getElementById('filtroTabela');
+        if (!tabela) return;
+
+        // Contagem de cada situação respeitando tombo, usuário e categoria.
+        const semStatus = filtrarEquipamentos(appState.patrimonios, { ...filtrosEquipamento, status: '' }, appState.usuarios);
+        const qtd = (status) => (status ? semStatus.filter((p) => p.status === status).length : semStatus.length);
+        $$('#filtros [data-filtro-status]').forEach((botao) => {
+            const status = botao.dataset.filtroStatus;
+            const ativo = status === filtrosEquipamento.status;
+            botao.classList.toggle('active', ativo);
+            botao.setAttribute('aria-pressed', String(ativo));
+            const contador = $('.filter-chip-count', botao);
+            if (contador) contador.textContent = qtd(status);
+        });
+
+        setSelectOptions(document.getElementById('filtroCategoria'),
+            [...new Set(appState.patrimonios.map((p) => p.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+            'Todas as categorias');
+        const listaUsuarios = document.getElementById('filtroUsuariosLista');
+        if (listaUsuarios) {
+            listaUsuarios.innerHTML = appState.usuarios
+                .map((u) => `<option value="${esc(u.nome)}">${esc(u.matricula ? `Matrícula ${u.matricula}` : '')}</option>`)
+                .join('');
+        }
+
+        const lista = filtrarEquipamentos(appState.patrimonios, filtrosEquipamento, appState.usuarios);
+        const resumo = document.getElementById('filtroResumo');
+        if (resumo) {
+            resumo.textContent = `${lista.length} de ${appState.patrimonios.length} equipamento${appState.patrimonios.length === 1 ? '' : 's'} encontrado${lista.length === 1 ? '' : 's'}`;
+        }
+
+        if (lista.length === 0) {
+            setRows(tabela, ['<tr><td colspan="6" style="text-align:center;color:#68778d">Nenhum equipamento encontrado com esses filtros.</td></tr>'], 6);
+            return;
+        }
+        setRows(tabela, lista.map((item) => `
+            <tr>
+                <td><strong>${esc(item.codigo)}</strong></td>
+                <td>${esc(item.descricao)}</td>
+                <td>${esc(item.categoria)}</td>
+                <td>${esc(item.responsavel || SEM_RESPONSAVEL)}</td>
+                <td>${badge(item.status)}</td>
+                <td>${esc(item.conservacao || '—')}</td>
+            </tr>`), 6);
+    }
+
+    // Abre a tela de filtros já com uma situação escolhida (usado pelos cards do dashboard).
+    function abrirFiltros(status = '') {
+        filtrosEquipamento.status = SITUACOES_FILTRO.includes(status) ? status : '';
+        renderFiltros();
+        navigate('filtros');
+    }
+
+    function ligarFiltros() {
+        $$('#filtros [data-filtro-status]').forEach((botao) => {
+            botao.addEventListener('click', () => {
+                filtrosEquipamento.status = botao.dataset.filtroStatus;
+                renderFiltros();
+            });
+        });
+        [['filtroTombo', 'tombo', 'input'], ['filtroUsuario', 'usuario', 'input'], ['filtroCategoria', 'categoria', 'change']]
+            .forEach(([id, chave, evento]) => {
+                const campo = document.getElementById(id);
+                if (!campo) return;
+                campo.addEventListener(evento, () => {
+                    filtrosEquipamento[chave] = campo.value;
+                    renderFiltros();
+                });
+            });
+        const limpar = document.getElementById('filtroLimpar');
+        if (limpar) {
+            limpar.addEventListener('click', () => {
+                Object.keys(filtrosEquipamento).forEach((chave) => { filtrosEquipamento[chave] = ''; });
+                ['filtroTombo', 'filtroUsuario', 'filtroCategoria'].forEach((id) => {
+                    const campo = document.getElementById(id);
+                    if (campo) campo.value = '';
+                });
+                renderFiltros();
+            });
+        }
+
+        // Cards do dashboard viram atalhos: Total, Disponíveis, Cautelados, Em manutenção.
+        ['', 'Disponível', 'Cautelado', 'Manutenção'].forEach((status, index) => {
+            const card = $$('#dashboard .stat-card')[index];
+            if (!card) return;
+            card.classList.add('stat-card-link');
+            card.setAttribute('role', 'button');
+            card.setAttribute('tabindex', '0');
+            card.setAttribute('title', 'Ver estes equipamentos na tela de filtros');
+            card.addEventListener('click', () => abrirFiltros(status));
+            card.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    abrirFiltros(status);
+                }
+            });
+        });
+    }
+
     function renderPatrimonios() {
         const campoBusca = document.getElementById('buscaPatrimonio');
         const termo = campoBusca ? campoBusca.value : '';
@@ -1050,6 +1178,7 @@
         try {
             renderPatrimonios();
             renderManutencoes();
+            renderFiltros();
             renderUsuarios();
             renderEstoque();
             renderMovimentacoes();
@@ -2430,13 +2559,14 @@
         Object.assign(window, {
             openApp, navigate, goBack, showScreen, loginCliente, showClientScreen, logoutCliente,
             logoutAdmin: logoutCliente, backToLanding, cadastrarPatrimonio, cadastrarUsuario, openClientLogin,
-            sincronizarSolicitacoesContato
+            sincronizarSolicitacoesContato, abrirFiltros
         });
         injetarFormularios();
         ligarRotulos();
         ligarEventosPatrimonioEManutencao();
         ligarMenuMovel();
         ligarBuscaPatrimonio();
+        ligarFiltros();
         ligarGestaoUsuarios();
         renderAll();
         if (storageRecoveryWarning) {
@@ -2479,7 +2609,7 @@
                     historicoManutencoesDoPatrimonio, resumoManutencoes,
                     cadastrarUsuarioCore, cadastrarProdutoCore, editarProdutoCore, excluirProdutoCore, registrarMovimentacaoCore, registrarEstoqueCore,
                     resumoPatrimonios, resumoEstoque, autenticar, patrimoniosDoCliente, dataCautela, esc, toBR,
-                    situacaoEstoque, filtrarPatrimonios },
+                    situacaoEstoque, filtrarPatrimonios, filtrarEquipamentos },
             getState: () => appState,
             setCurrentUser: (conta) => { currentUser = conta; },
             resetState

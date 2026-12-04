@@ -416,6 +416,12 @@
         Manutenção
     </button>
 
+    <button class="menu-button"
+            data-screen="filtros"
+            onclick="navigate('filtros')">
+        Filtros
+    </button>
+
 
     <div class="menu-label">
         Pessoas
@@ -842,6 +848,76 @@
                     </tr>
                 </tbody>
 
+            </table>
+
+        </div>
+
+    </section>
+
+
+    <!-- FILTROS DE EQUIPAMENTOS -->
+
+    <section class="page" id="filtros">
+
+        <div class="page-header">
+            <div>
+                <h1>Filtros de equipamentos</h1>
+                <p>Encontre equipamentos pela situação, pelo usuário responsável ou pelo tombo.</p>
+            </div>
+        </div>
+
+        <div class="filter-chips" role="group" aria-label="Filtrar por situação">
+            <button type="button" class="filter-chip active" data-filtro-status="" aria-pressed="true">
+                Todos <span class="filter-chip-count">0</span>
+            </button>
+            <button type="button" class="filter-chip filter-chip-available" data-filtro-status="Disponível" aria-pressed="false">
+                Disponíveis <span class="filter-chip-count">0</span>
+            </button>
+            <button type="button" class="filter-chip filter-chip-cautioned" data-filtro-status="Cautelado" aria-pressed="false">
+                Cautelados <span class="filter-chip-count">0</span>
+            </button>
+            <button type="button" class="filter-chip filter-chip-maintenance" data-filtro-status="Manutenção" aria-pressed="false">
+                Em manutenção <span class="filter-chip-count">0</span>
+            </button>
+        </div>
+
+        <div class="content-box">
+
+            <div class="filter-grid">
+                <div class="field">
+                    <label for="filtroTombo">Tombo do equipamento</label>
+                    <input id="filtroTombo" type="search" maxlength="20" placeholder="Ex.: PT-0001 ou 0001" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="filtroUsuario">Usuário responsável</label>
+                    <input id="filtroUsuario" type="search" maxlength="100" list="filtroUsuariosLista" placeholder="Nome ou matrícula" autocomplete="off">
+                    <datalist id="filtroUsuariosLista"></datalist>
+                </div>
+                <div class="field">
+                    <label for="filtroCategoria">Categoria</label>
+                    <select id="filtroCategoria">
+                        <option value="">Todas as categorias</option>
+                    </select>
+                </div>
+                <div class="filter-actions">
+                    <button type="button" class="secondary-button" id="filtroLimpar">Limpar filtros</button>
+                </div>
+            </div>
+
+            <p class="filter-summary" id="filtroResumo" aria-live="polite"></p>
+
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Tombo</th>
+                        <th>Equipamento</th>
+                        <th>Categoria</th>
+                        <th>Usuário responsável</th>
+                        <th>Situação</th>
+                        <th>Conservação</th>
+                    </tr>
+                </thead>
+                <tbody id="filtroTabela"></tbody>
             </table>
 
         </div>

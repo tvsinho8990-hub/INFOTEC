@@ -99,3 +99,46 @@ test('RN05: só é possível cautelar um patrimônio disponível', () => {
     });
     assert.equal(resultado.ok, false);
 });
+
+// Tela de filtros: situação, tombo e usuário responsável.
+const { filtrarEquipamentos } = app.core;
+const equipamentos = [
+    { codigo: 'PT-0001', descricao: 'Notebook Dell', categoria: 'Informática', responsavel: 'João Silva', status: 'Cautelado' },
+    { codigo: 'PT-0002', descricao: 'Monitor LG', categoria: 'Informática', responsavel: '—', status: 'Disponível' },
+    { codigo: 'PT-0010', descricao: 'Impressora HP', categoria: 'Equipamentos', responsavel: '—', status: 'Manutenção' },
+    { codigo: 'PT-0011', descricao: 'Cadeira', categoria: 'Mobiliário', responsavel: 'Maria Souza', status: 'Cautelado' },
+    { codigo: 'PT-0099', descricao: 'Projetor antigo', categoria: 'Equipamentos', responsavel: '—', status: 'Baixado' }
+];
+const usuariosFiltro = [
+    { nome: 'João Silva', matricula: '2024001' },
+    { nome: 'Maria Souza', matricula: '2024002' }
+];
+const codigos = (lista) => lista.map((p) => p.codigo);
+
+test('Filtros: separa disponíveis, cautelados e em manutenção', () => {
+    assert.deepEqual(codigos(filtrarEquipamentos(equipamentos, { status: 'Disponível' })), ['PT-0002']);
+    assert.deepEqual(codigos(filtrarEquipamentos(equipamentos, { status: 'Cautelado' })), ['PT-0001', 'PT-0011']);
+    assert.deepEqual(codigos(filtrarEquipamentos(equipamentos, { status: 'Manutenção' })), ['PT-0010']);
+});
+
+test('Filtros: sem filtro devolve todos, inclusive baixados', () => {
+    assert.equal(filtrarEquipamentos(equipamentos, {}).length, equipamentos.length);
+});
+
+test('Filtros: tombo aceita o código completo, só os números ou sem hífen', () => {
+    assert.deepEqual(codigos(filtrarEquipamentos(equipamentos, { tombo: 'PT-0010' })), ['PT-0010']);
+    assert.deepEqual(codigos(filtrarEquipamentos(equipamentos, { tombo: '0010' })), ['PT-0010']);
+    assert.deepEqual(codigos(filtrarEquipamentos(equipamentos, { tombo: 'pt0001' })), ['PT-0001']);
+});
+
+test('Filtros: usuário por nome (sem acento) ou por matrícula', () => {
+    assert.deepEqual(codigos(filtrarEquipamentos(equipamentos, { usuario: 'joao' }, usuariosFiltro)), ['PT-0001']);
+    assert.deepEqual(codigos(filtrarEquipamentos(equipamentos, { usuario: '2024002' }, usuariosFiltro)), ['PT-0011']);
+    assert.deepEqual(codigos(filtrarEquipamentos(equipamentos, { usuario: 'ninguém' }, usuariosFiltro)), []);
+});
+
+test('Filtros: critérios combinados (situação + usuário + categoria)', () => {
+    assert.deepEqual(codigos(filtrarEquipamentos(equipamentos, { status: 'Cautelado', usuario: 'maria' }, usuariosFiltro)), ['PT-0011']);
+    assert.deepEqual(codigos(filtrarEquipamentos(equipamentos, { status: 'Cautelado', categoria: 'Mobiliário' })), ['PT-0011']);
+    assert.deepEqual(codigos(filtrarEquipamentos(equipamentos, { status: 'Disponível', usuario: 'joao' }, usuariosFiltro)), []);
+});
