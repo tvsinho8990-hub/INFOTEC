@@ -3,7 +3,8 @@
 > Sistema web de controle de patrimônio, estoque e movimentações, desenvolvido
 > pela **Software House iPhone-7** no projeto INFOTEC.
 
-[![Deploy GitHub Pages](https://github.com/tvsinho8990-hub/INFOTEC/actions/workflows/pages.yml/badge.svg?branch=dev)](https://github.com/tvsinho8990-hub/INFOTEC/actions/workflows/pages.yml)
+[![Testes automatizados](https://github.com/tvsinho8990-hub/INFOTEC/actions/workflows/pages.yml/badge.svg?branch=dev)](https://github.com/tvsinho8990-hub/INFOTEC/actions/workflows/pages.yml)
+[![Vercel](https://img.shields.io/badge/online-infotec--delta.vercel.app-000000?logo=vercel)](https://infotec-delta.vercel.app)
 
 **Problema:** empresas têm dificuldade em saber onde estão seus bens, quem é o
 responsável por cada um e quanto há em estoque.
@@ -28,12 +29,19 @@ responsáveis.
 
 | Página | Link |
 |---|---|
-| 🌐 Site institucional | [tvsinho8990-hub.github.io/INFOTEC](https://tvsinho8990-hub.github.io/INFOTEC/) |
-| 🛠️ Painel StockFlow (admin/operador) | [pages/index.html](https://tvsinho8990-hub.github.io/INFOTEC/pages/index.html) |
-| 👤 Área do cliente | [pages/cliente.html](https://tvsinho8990-hub.github.io/INFOTEC/pages/cliente.html) |
-| 🎧 Suporte técnico | [pages/Indexsup.html](https://tvsinho8990-hub.github.io/INFOTEC/pages/Indexsup.html) |
-| 💼 Contato comercial | [pages/infotec-contato.html](https://tvsinho8990-hub.github.io/INFOTEC/pages/infotec-contato.html) |
+**🚀 Sistema online (Vercel):** https://infotec-delta.vercel.app
+
+| Página | Link |
+|---|---|
+| 🌐 Site institucional INFOTEC | [infotec-delta.vercel.app](https://infotec-delta.vercel.app/) |
+| 🛠️ StockFlow: painel do administrador ("Explorar o sistema") | [pages/index.html](https://infotec-delta.vercel.app/pages/index.html) |
+| 👤 StockFlow: área do cliente | [pages/cliente.html](https://infotec-delta.vercel.app/pages/cliente.html) |
+| 🎧 Suporte técnico | [pages/Indexsup.html](https://infotec-delta.vercel.app/pages/Indexsup.html) |
+| 💼 Contato comercial | [pages/infotec-contato.html](https://infotec-delta.vercel.app/pages/infotec-contato.html) |
 | 🎨 Protótipo (Figma) | [StockFlow web interface](https://www.figma.com/make/IZcm6AmFR2OD0CvWAif1tA/StockFlow-web-interface-design?p=f&fullscreen=1) |
+
+Navegação: **INFOTEC → "Acessar Plataforma StockFlow" → "Explorar o sistema"
+(administrador) ou "Área do cliente" (cliente)**.
 
 ## Stack tecnológica
 
@@ -56,7 +64,7 @@ responsáveis.
 
 ### Hospedagem e deploy
 
-![GitHub Pages](https://img.shields.io/badge/GitHub_Pages-222222?style=for-the-badge&logo=githubpages&logoColor=white)
+![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
 
 ### Versionamento e ferramentas
@@ -102,7 +110,7 @@ Perfil criado como "client"  ──►  acessa só a Área do cliente
 ## Arquitetura
 
 ```text
-Navegador (HTML/CSS/JS estático no GitHub Pages)
+Navegador (HTML/CSS/JS estático hospedado na Vercel)
         │  supabase-js + chave pública (publishable)
         ▼
 Supabase
@@ -137,7 +145,7 @@ where u.id = p.id and lower(u.email) = lower('email@exemplo.com');
 
 ```text
 INFOTEC/
-├── .github/workflows/pages.yml   # testes + deploy automático no GitHub Pages
+├── .github/workflows/pages.yml   # testes automáticos + deploy reserva no GitHub Pages
 ├── assets/
 │   ├── css/                      # estilos compartilhados
 │   └── js/
@@ -178,31 +186,34 @@ node --test tests/forms.test.cjs
 
 ## Como subir online (deploy)
 
-O deploy é automático pelo **GitHub Actions**: a cada `git push` nas branches
-`dev` ou `main`, o workflow roda os testes e publica o site no GitHub Pages.
+O site oficial roda na **Vercel**, ligada a este repositório. A Vercel publica
+automaticamente a branch `main` em https://infotec-delta.vercel.app.
+
+Fluxo de trabalho da equipe:
 
 ```bash
 git status                      # confira o que mudou
 git add <arquivos alterados>    # nunca adicione .env ou chaves
 git commit -m "descrição da mudança"
-git push origin dev
+git push origin dev             # 1. desenvolvimento na dev
 ```
 
-Em 1 a 2 minutos a nova versão aparece em
-https://tvsinho8990-hub.github.io/INFOTEC/. O andamento fica na aba
-**Actions** do repositório.
+2. Abrir um pull request `dev → main` no GitHub e fazer o merge.
+3. A Vercel detecta o push na `main` e publica a nova versão em cerca de 1 minuto.
 
-**Configuração necessária no GitHub (uma vez):**
+A cada push, o **GitHub Actions** também roda os testes automatizados (aba
+**Actions**). O GitHub Pages (https://tvsinho8990-hub.github.io/INFOTEC/)
+continua ativo como endereço reserva.
 
-- **Settings → Pages → Build and deployment → Source:** `GitHub Actions`.
-- **Settings → Environments → github-pages:** permitir deploy das branches
-  `main` e `dev`.
+**Configuração da Vercel (já feita):** Application Preset `Other`, Root
+Directory `./`, sem build command, sem install command e sem variáveis de
+ambiente. O projeto é estático, e a conexão com o Supabase usa só a chave
+pública de `assets/js/supabase-config.js`.
 
 **Configuração necessária no Supabase (uma vez):**
 
 - **Authentication → URL Configuration:** cadastrar
-  `https://tvsinho8990-hub.github.io/INFOTEC/` em *Site URL* e em
-  *Redirect URLs*.
+  `https://infotec-delta.vercel.app` em *Site URL* e em *Redirect URLs*.
 
 ## Banco de dados e migrations
 
