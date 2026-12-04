@@ -1,3 +1,4 @@
+
 (() => {
     'use strict';
 
@@ -5,6 +6,13 @@
     const client = supabase && supabase.client;
 
     const VALID_ROLES = ['admin', 'operator', 'client'];
+    const SUPPORT_STATUSES = [
+        'Aberta',
+        'Aceita',
+        'Recusada',
+        'Em andamento',
+        'Concluída'
+    ];
 
     function authError(code, message) {
         const error = new Error(message);
@@ -12,34 +20,33 @@
         return error;
     }
 
-    // Busca o perfil do usuário autenticado. Usa maybeSingle() para que a
-    // ausência de linha em public.profiles vire uma mensagem clara, e não o
-    // erro técnico do PostgREST ("Cannot coerce the result to a single JSON object").
     async function loadOwnProfile(userId) {
         const { data: profile, error } = await client
             .from('profiles')
             .select('id,name,role,active')
             .eq('id', userId)
             .maybeSingle();
+
         if (error) {
             console.error('Falha ao consultar o perfil do usuário:', error);
             throw authError('PROFILE_QUERY_FAILED', 'Não foi possível carregar o perfil desta conta. Tente novamente em instantes.');
         }
+
         if (!profile) {
             throw authError('PROFILE_NOT_FOUND', 'Seu login foi aceito, mas esta conta ainda não tem um perfil de acesso cadastrado. Peça ao administrador para concluir o cadastro.');
         }
+
         if (!VALID_ROLES.includes(profile.role)) {
             throw authError('PROFILE_INVALID_ROLE', 'O perfil desta conta tem uma permissão inválida. Peça ao administrador para revisar o cadastro.');
         }
+
         if (!profile.active) {
             throw authError('PROFILE_INACTIVE', 'Esta conta está desativada.');
         }
+
         return profile;
     }
 
-    // Converte erros técnicos do Supabase/PostgREST/Postgres em mensagens em
-    // português. Mantém code/status originais (as telas usam status 400 no login)
-    // e guarda o erro original em `cause` para depuração no console.
     function translateError(error) {
         if (!error || typeof error !== 'object') return error;
         if (typeof error.code === 'string' && error.code.startsWith('PROFILE_')) return error;
@@ -72,6 +79,7 @@
         }
 
         if (!message) return error;
+
         const friendly = new Error(message);
         friendly.code = error.code;
         friendly.status = error.status;
@@ -84,6 +92,7 @@
 
         async signIn(email, password) {
             if (!client) throw new Error('Supabase não configurado.');
+
             const { data, error } = await client.auth.signInWithPassword({ email, password });
             if (error) throw error;
 
@@ -98,12 +107,14 @@
 
         async signOut() {
             if (!client) return;
+
             const { error } = await client.auth.signOut();
             if (error) throw error;
         },
 
         async getSessionProfile() {
             if (!client) return null;
+
             const { data: sessionData, error: sessionError } = await client.auth.getSession();
             if (sessionError) throw sessionError;
             if (!sessionData.session) return null;
@@ -113,38 +124,46 @@
                 return { user: sessionData.session.user, profile };
             } catch (profileError) {
                 await client.auth.signOut();
+
                 if (profileError.code === 'PROFILE_INACTIVE') return null;
+
                 throw profileError;
             }
         },
 
         async listAssets() {
             if (!client) throw new Error('Supabase não configurado.');
+
             const { data, error } = await client
                 .from('assets')
                 .select('id,code,description,status,condition,registered_at,responsible_id,asset_categories(name),profiles(name)')
                 .order('code');
+
             if (error) throw error;
             return data || [];
         },
 
         async listAssetMovements() {
             if (!client) throw new Error('Supabase não configurado.');
+
             const { data, error } = await client
                 .from('asset_movements')
                 .select('id,action,movement_date,assets(code),profiles_to:to_responsible_id(name),profiles_registered:registered_by(name)')
                 .order('movement_date', { ascending: false });
+
             if (error) throw error;
             return data || [];
         },
 
         async listProfiles() {
             if (!client) throw new Error('Supabase não configurado.');
+
             const { data, error } = await client
                 .from('profiles')
                 .select('id,name,registration,active,departments(name)')
                 .eq('active', true)
                 .order('name');
+
             if (error) throw error;
             return data || [];
         },
@@ -153,6 +172,7 @@
             if (!client) throw new Error('Supabase não configurado.');
 
             let categoryId = null;
+
             const { data: existingCategory } = await client
                 .from('asset_categories')
                 .select('id')
@@ -167,6 +187,7 @@
                     .insert({ name: asset.categoria })
                     .select('id')
                     .single();
+
                 if (categoryError) throw categoryError;
                 categoryId = newCategory.id;
             }
@@ -183,6 +204,7 @@
                 })
                 .select('id,code')
                 .single();
+
             if (error) throw error;
             return data;
         },
@@ -195,23 +217,27 @@
                 .select('id,status,responsible_id')
                 .eq('code', movement.patrimonio)
                 .maybeSingle();
+
             if (assetError) throw assetError;
             if (!asset) throw new Error(`Patrimônio "${movement.patrimonio}" não encontrado no banco.`);
 
             let toResponsibleId = null;
+
             if (movement.responsavel) {
-                // Nome não é único em profiles: busca até 2 para detectar homônimos.
                 const { data: responsibles, error: responsibleError } = await client
                     .from('profiles')
                     .select('id')
                     .eq('name', movement.responsavel)
                     .eq('active', true)
                     .limit(2);
+
                 if (responsibleError) throw responsibleError;
                 if (!responsibles || responsibles.length === 0) throw new Error('Responsável não encontrado no banco.');
+
                 if (responsibles.length > 1) {
                     throw new Error(`Há mais de um usuário ativo chamado "${movement.responsavel}". Diferencie os nomes no cadastro antes de registrar a movimentação.`);
                 }
+
                 toResponsibleId = responsibles[0].id;
             }
 
@@ -230,26 +256,31 @@
                 })
                 .select('id')
                 .single();
+
             if (error) throw error;
             return data;
         },
 
         async listStockItems() {
             if (!client) throw new Error('Supabase não configurado.');
+
             const { data, error } = await client
                 .from('stock_items')
                 .select('id,name,quantity,minimum,stock_categories(name)')
                 .order('name');
+
             if (error) throw error;
             return data || [];
         },
 
         async listStockMovements() {
             if (!client) throw new Error('Supabase não configurado.');
+
             const { data, error } = await client
                 .from('stock_movements')
                 .select('id,type,quantity,movement_date,stock_items(name),profiles_registered:registered_by(name)')
                 .order('movement_date', { ascending: false });
+
             if (error) throw error;
             return data || [];
         },
@@ -262,8 +293,10 @@
                 .select('id,quantity')
                 .eq('name', movement.produto)
                 .maybeSingle();
+
             if (itemError) throw itemError;
             if (!item) throw new Error(`Produto "${movement.produto}" não encontrado no estoque.`);
+
             if (movement.tipo === 'Saída' && item.quantity < movement.quantidade) {
                 throw new Error(`Saída maior que o saldo (${item.quantity}).`);
             }
@@ -282,6 +315,7 @@
                 })
                 .select('id')
                 .single();
+
             if (error) throw error;
             return data;
         },
@@ -290,6 +324,7 @@
             if (!client) throw new Error('Supabase não configurado.');
 
             let categoryId = null;
+
             const { data: existingCategory } = await client
                 .from('stock_categories')
                 .select('id')
@@ -304,6 +339,7 @@
                     .insert({ name: item.categoria })
                     .select('id')
                     .single();
+
                 if (categoryError) throw categoryError;
                 categoryId = newCategory.id;
             }
@@ -318,6 +354,7 @@
                 })
                 .select('id,name')
                 .single();
+
             if (error) throw error;
             return data;
         },
@@ -332,12 +369,14 @@
                 .maybeSingle();
 
             let categoryId = existingCategory ? existingCategory.id : null;
+
             if (!categoryId) {
                 const { data: newCategory, error: categoryError } = await client
                     .from('stock_categories')
                     .insert({ name: item.categoria })
                     .select('id')
                     .single();
+
                 if (categoryError) throw categoryError;
                 categoryId = newCategory.id;
             }
@@ -351,7 +390,9 @@
                 })
                 .eq('name', itemAtual)
                 .select('id');
+
             if (error) throw error;
+
             if (!data || data.length === 0) {
                 throw new Error(`Produto "${itemAtual}" não encontrado ou sem permissão para editar.`);
             }
@@ -361,6 +402,7 @@
             if (!client) throw new Error('Supabase não configurado.');
 
             const payload = {};
+
             if (changes.name !== undefined) payload.name = changes.name;
             if (changes.registration !== undefined) payload.registration = changes.registration;
             if (changes.active !== undefined) payload.active = changes.active;
@@ -370,28 +412,34 @@
                 .from('profiles')
                 .update(payload)
                 .eq('id', profileId);
+
             if (error) throw error;
         },
 
         async listAuditLogs(limit = 100) {
             if (!client) throw new Error('Supabase não configurado.');
+
             const { data, error } = await client
                 .from('audit_logs')
                 .select('id,entity,entity_id,action,old_value,new_value,created_at,profiles(name)')
                 .order('created_at', { ascending: false })
                 .limit(limit);
+
             if (error) throw error;
             return data || [];
         },
 
         async deleteStockItem(produto) {
             if (!client) throw new Error('Supabase não configurado.');
+
             const { data, error } = await client
                 .from('stock_items')
                 .delete()
                 .eq('name', produto)
                 .select('id');
+
             if (error) throw error;
+
             if (!data || data.length === 0) {
                 throw new Error(`Produto "${produto}" não encontrado ou sem permissão para excluir.`);
             }
@@ -402,12 +450,15 @@
             if (!file) return null;
 
             const safeProtocol = String(protocol).replace(/[^A-Za-z0-9_-]/g, '');
+
             const extension = file.name.includes('.')
                 ? file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '')
                 : 'bin';
+
             const uniqueId = window.crypto && window.crypto.randomUUID
                 ? window.crypto.randomUUID()
                 : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
             const path = `${safeProtocol}/${Date.now()}-${uniqueId}.${extension}`;
 
             const { data, error } = await client.storage
@@ -417,6 +468,7 @@
                     upsert: false,
                     contentType: file.type || 'application/octet-stream'
                 });
+
             if (error) throw error;
             return data.path;
         },
@@ -424,56 +476,134 @@
         async getSupportAttachmentUrl(path) {
             if (!client) throw new Error('Supabase não configurado.');
             if (!path) return null;
+
             const { data, error } = await client.storage
                 .from('support-attachments')
                 .createSignedUrl(path, 3600);
+
             if (error) throw error;
             return data.signedUrl;
         },
 
         async createSupportRequest(request) {
             if (!client) throw new Error('Supabase não configurado.');
+
+            const { data: authData, error: authError } = await client.auth.getUser();
+
+            if (authError) throw authError;
+            if (!authData.user) throw new Error('Faça login para abrir uma solicitação de suporte.');
+
             const { data, error } = await client
                 .from('support_requests')
                 .insert({
                     protocol: request.protocolo,
                     name: request.nome,
-                    email: request.email,
+                    email: request.email || authData.user.email,
                     category: request.categoria,
                     priority: request.prioridade,
                     subject: request.assunto,
                     message: request.mensagem,
-                    attachment_name: request.anexo,
+                    attachment_name: request.anexo || null,
                     status: 'Aberta'
                 })
-                .select('protocol')
+                .select('id,protocol,status,created_at')
                 .single();
+
+            if (error) throw error;
+            return data;
+        },
+
+        async listMySupportRequests() {
+            if (!client) throw new Error('Supabase não configurado.');
+
+            const { data: authData, error: authError } = await client.auth.getUser();
+
+            if (authError) throw authError;
+            if (!authData.user || !authData.user.email) {
+                throw new Error('Faça login para consultar suas solicitações.');
+            }
+
+            const { data, error } = await client
+                .from('support_requests')
+                .select('id,protocol,name,email,category,priority,subject,message,attachment_name,status,created_at')
+                .eq('email', authData.user.email)
+                .order('created_at', { ascending: false });
+
+            if (error) throw error;
+            return data || [];
+        },
+
+        async listSupportRequestsForStaff() {
+            if (!client) throw new Error('Supabase não configurado.');
+
+            const { data: authData, error: authError } = await client.auth.getUser();
+
+            if (authError) throw authError;
+            if (!authData.user) throw new Error('Faça login para consultar as solicitações.');
+
+            const { data, error } = await client
+                .from('support_requests')
+                .select('id,protocol,name,email,category,priority,subject,message,attachment_name,status,created_at')
+                .order('created_at', { ascending: false });
+
+            if (error) throw error;
+            return data || [];
+        },
+
+        async updateSupportRequestStatus(requestId, status) {
+            if (!client) throw new Error('Supabase não configurado.');
+
+            if (!requestId) {
+                throw new Error('Solicitação não identificada.');
+            }
+
+            if (!SUPPORT_STATUSES.includes(status)) {
+                throw new Error('Status de solicitação inválido.');
+            }
+
+            const { data: authData, error: authError } = await client.auth.getUser();
+
+            if (authError) throw authError;
+            if (!authData.user) throw new Error('Faça login para atualizar a solicitação.');
+
+            const { data, error } = await client
+                .from('support_requests')
+                .update({ status })
+                .eq('id', requestId)
+                .select('id,protocol,status')
+                .single();
+
             if (error) throw error;
             return data;
         },
 
         async getSupportRequestCount() {
             if (!client) throw new Error('Supabase não configurado.');
+
             const { count, error } = await client
                 .from('support_requests')
                 .select('*', { count: 'exact', head: true });
+
             if (error) throw error;
             return count || 0;
         },
 
         async listContactRequests() {
             if (!client) throw new Error('Supabase não configurado.');
+
             const { data, error } = await client
                 .from('contact_requests')
                 .select('protocol,name,email,service,budget,message,status,created_at')
                 .order('created_at', { ascending: false })
                 .limit(100);
+
             if (error) throw error;
             return data || [];
         },
 
         async createContactRequest(request) {
             if (!client) throw new Error('Supabase não configurado.');
+
             const { error } = await client
                 .from('contact_requests')
                 .insert({
@@ -486,19 +616,26 @@
                     terms_accepted: true,
                     status: 'Registrada'
                 });
+
             if (error) throw error;
         }
     };
 
     Object.keys(service).forEach((name) => {
         const method = service[name];
+
         if (typeof method !== 'function') return;
+
         service[name] = async (...args) => {
             try {
                 return await method(...args);
             } catch (error) {
                 const friendly = translateError(error);
-                if (friendly !== error) console.error(`STOCKFLOW_SERVICE.${name}:`, error);
+
+                if (friendly !== error) {
+                    console.error(`STOCKFLOW_SERVICE.${name}:`, error);
+                }
+
                 throw friendly;
             }
         };

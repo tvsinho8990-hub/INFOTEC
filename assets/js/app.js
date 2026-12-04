@@ -13,8 +13,7 @@
     const SEM_RESPONSAVEL = '—';
     const CONSERVACOES = ['Bom', 'Regular', 'Necessita manutenção'];
     const ACOES = ['Cautela', 'Transferência', 'Devolução', 'Manutenção', 'Baixa'];
-    const APP_SCREENS = ['dashboard', 'patrimonios', 'cadastro-patrimonio', 'usuarios', 'cadastro-usuario', 'estoque', 'movimentacoes', 'solicitacoes-contato'];
-
+    const APP_SCREENS = ['dashboard', 'patrimonios', 'cadastro-patrimonio', 'usuarios', 'cadastro-usuario', 'estoque', 'movimentacoes', 'solicitacoes-contato', 'suporte'];
     const DEFAULT_STATE = window.STOCKFLOW_DEFAULT_STATE;
 
     /* ---------- utilitários ---------- */
@@ -720,20 +719,35 @@
         showScreen('dashboard');
     }
 
+    // Navegação das telas administrativas, incluindo o suporte.
     function navigate(screen) {
         if (!screen) return;
-        if (screen === 'solicitacoes-contato' && !isAdmin()) {
+
+        if (['solicitacoes-contato', 'suporte'].includes(screen) && !isAdmin()) {
             openApp(screen);
             return;
         }
+
         if (screen === currentScreen) {
-            if (screen === 'solicitacoes-contato') void sincronizarSolicitacoesContato();
+            if (screen === 'solicitacoes-contato') {
+                void sincronizarSolicitacoesContato();
+            }
+            if (screen === 'suporte') {
+                window.STOCKFLOW_SUPPORT_ADMIN?.carregar();
+            }
             return;
         }
+
         navigationHistory.push(currentScreen);
         currentScreen = screen;
         showScreen(screen);
-        if (screen === 'solicitacoes-contato') void sincronizarSolicitacoesContato();
+
+        if (screen === 'solicitacoes-contato') {
+            void sincronizarSolicitacoesContato();
+        }
+        if (screen === 'suporte') {
+            window.STOCKFLOW_SUPPORT_ADMIN?.carregar();
+        }
     }
 
     // Troca de tela sem deixar o formulário concluído no histórico

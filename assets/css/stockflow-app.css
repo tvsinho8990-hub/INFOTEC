@@ -1578,3 +1578,212 @@ a.back-button{text-decoration:none;display:inline-block}
     white-space:pre-wrap;
     overflow-wrap:anywhere;
 }
+
+
+/* =========================================
+   CENTRAL DE SUPORTE — PORTAL DO CLIENTE
+========================================= */
+
+#client-support {
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+#client-support .client-welcome {
+    margin-bottom: 28px;
+}
+
+#client-support .client-welcome h1 {
+    font-family: "Manrope", sans-serif;
+    font-size: 29px;
+    color: var(--navy);
+}
+
+#client-support .client-welcome p {
+    color: var(--muted);
+    font-size: 14px;
+    margin-top: 7px;
+}
+
+#client-support-form {
+    width: 100%;
+    max-width: 100%;
+    padding: 28px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+#client-support-form label {
+    display: block;
+    margin-bottom: 8px;
+    color: #45556d;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#client-support-form input,
+#client-support-form select,
+#client-support-form textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid #dce2e9;
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text);
+    font-family: "DM Sans", sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s;
+}
+
+#client-support-form input:focus,
+#client-support-form select:focus,
+#client-support-form textarea:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(23, 105, 224, .09);
+}
+
+#client-support-form textarea {
+    min-height: 130px;
+    resize: vertical;
+}
+
+#client-support-form button {
+    border: 0;
+    background: var(--blue);
+    color: #fff;
+    padding: 12px 22px;
+    border-radius: 7px;
+    font-family: "DM Sans", sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    transition: background .2s;
+}
+
+#client-support-form button:hover {
+    background: #125bc5;
+}
+
+#client-support-form button:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+#support-form-message {
+    grid-column: 1 / -1;
+    padding: 12px 15px;
+    border-radius: 7px;
+    font-size: 13px;
+}
+
+#support-form-message:empty {
+    display: none;
+}
+
+#support-submit {
+    justify-self: end;
+    min-width: 170px;
+}
+
+#support-refresh {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--navy);
+    padding: 10px 16px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#support-refresh:hover {
+    border-color: var(--blue);
+    color: var(--blue);
+}
+
+#support-requests-list {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+#support-requests-list th,
+#support-requests-list td {
+    padding: 16px 20px;
+    text-align: left;
+    border-bottom: 1px solid #edf0f3;
+    font-size: 13px;
+}
+
+#support-requests-list th {
+    background: #fafbfd;
+    color: #78869a;
+    font-weight: 600;
+}
+
+#support-requests-list td {
+    color: #45556d;
+}
+
+#client-support .content-box {
+    margin-top: 28px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    overflow: hidden;
+}
+
+#client-support .box-header {
+    min-height: 65px;
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    border-bottom: 1px solid var(--border);
+}
+
+#client-support .box-header h3 {
+    font-size: 15px;
+    color: var(--navy);
+}
+
+#client-support .client-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+#client-support .client-empty {
+    padding: 35px 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+@media (max-width: 700px) {
+    #client-support-form {
+        grid-template-columns: 1fr;
+        padding: 20px;
+    }
+
+    #client-support-form button {
+        width: 100%;
+    }
+
+    #support-submit {
+        justify-self: stretch;
+    }
+
+    #client-support .box-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    #support-requests-list {
+        min-width: 650px;
+    }
+}
