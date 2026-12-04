@@ -312,16 +312,16 @@ demonstração, usados como reserva quando o banco não está configurado.
 
 | Camada | Tecnologia | Uso no projeto |
 |---|---|---|
-| Front-end | **HTML5, CSS3, JavaScript** (sem framework) | Telas, responsividade, validação e lógica de interface |
+| Front-end | **HTML5, CSS3, JavaScript** (sem framework) + Google Fonts (DM Sans, Manrope) | Telas, responsividade (menu em gaveta no celular), validação e lógica de interface |
 | Cliente do banco | **supabase-js v2** (pela CDN jsDelivr) | Chamadas à API REST e à autenticação |
-| Back-end (BaaS) | **Supabase** | API REST automática, autenticação e armazenamento de arquivos |
+| Back-end (BaaS) | **Supabase** (API REST via **PostgREST**) | API REST automática, autenticação e armazenamento de arquivos |
 | Banco de dados | **PostgreSQL** (no Supabase) | Tabelas, chaves, *constraints*, RLS e triggers em PL/pgSQL |
 | Autenticação | **Supabase Auth** | Login com e-mail e senha, token JWT e sessão |
 | Arquivos | **Supabase Storage** | Bucket privado `support-attachments` |
-| Testes | **Node.js** (`node:test`) | Testes automatizados dos formulários |
+| Testes | **Node.js** (`node:test`) | 28 testes unitários (formulários, regras, senha, filtros, manutenção) e testes de integração com o Supabase real |
 | CI | **GitHub Actions** | Roda os testes a cada push |
 | Hospedagem | **Vercel** (oficial) e GitHub Pages (reserva) | Publicação do site estático |
-| Ferramentas | Git, GitHub, VS Code, Figma, Supabase CLI | Versionamento, edição, protótipo e migrations |
+| Ferramentas | Git, GitHub, VS Code, Figma, Supabase CLI, Mermaid, Markdown | Versionamento, edição, protótipo, migrations e diagramas da documentação |
 
 **Comparação com a lista da disciplina:**
 
@@ -958,7 +958,7 @@ O guia completo está em [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
 | RF12 Estoque baixo | ✅ | Indicador "Estoque baixo" no estoque e no dashboard |
 | RF13 Painel | ✅ | Dashboard |
 | RNF01 Navegadores | ✅ | Aplicação web padrão |
-| RNF02 Responsivo | ✅ | Media queries em `assets/css` |
+| RNF02 Responsivo | ✅ | Media queries em `assets/css` e menu lateral em gaveta no celular (`mobile-menu.js`) |
 | RNF03 Linguagem simples | ✅ | Mensagens em português; teste de usabilidade (21.3) |
 | RNF04 Autenticação | ✅ | Seção 18 |
 | RNF05 Validação | ✅ | Seção 19 |

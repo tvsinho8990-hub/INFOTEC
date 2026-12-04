@@ -22,13 +22,12 @@ responsáveis.
 - [Como rodar localmente](#como-rodar-localmente)
 - [Como subir online (deploy)](#como-subir-online-deploy)
 - [Banco de dados e migrations](#banco-de-dados-e-migrations)
+- [Como contribuir](#como-contribuir)
 - [Segurança](#segurança)
 - [Documentação complementar](#documentação-complementar)
 
 ## Links do projeto
 
-| Página | Link |
-|---|---|
 **🚀 Sistema online (Vercel):** https://infotec-delta.vercel.app
 
 | Página | Link |
@@ -50,30 +49,52 @@ Navegação: **INFOTEC → "Acessar Plataforma StockFlow" → "Explorar o sistem
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
 ![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
+![supabase-js](https://img.shields.io/badge/supabase--js_v2-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)
+![jsDelivr](https://img.shields.io/badge/jsDelivr_CDN-E84D3D?style=for-the-badge&logo=jsdelivr&logoColor=white)
+![Google Fonts](https://img.shields.io/badge/Google_Fonts-4285F4?style=for-the-badge&logo=googlefonts&logoColor=white)
+
+HTML, CSS e JavaScript puros (sem framework), com o cliente `supabase-js` carregado
+pela CDN jsDelivr e as fontes DM Sans e Manrope do Google Fonts.
 
 ### Back-end (BaaS)
 
 ![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)
 ![Supabase Auth](https://img.shields.io/badge/Supabase_Auth-1F1F1F?style=for-the-badge&logo=supabase&logoColor=3FCF8E)
 ![Supabase Storage](https://img.shields.io/badge/Supabase_Storage-1F1F1F?style=for-the-badge&logo=supabase&logoColor=3FCF8E)
+![PostgREST](https://img.shields.io/badge/API_REST-PostgREST-0B5394?style=for-the-badge)
+
+O Supabase gera a **API REST** (PostgREST) sobre as tabelas; o **Auth** cuida do
+login e o **Storage** guarda os anexos do suporte. Não há servidor próprio.
 
 ### Banco de dados
 
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Row Level Security](https://img.shields.io/badge/RLS-Row_Level_Security-336791?style=for-the-badge&logo=postgresql&logoColor=white)
+![PL/pgSQL](https://img.shields.io/badge/PL%2FpgSQL-triggers-336791?style=for-the-badge&logo=postgresql&logoColor=white)
+
+Regras de negócio em **triggers e funções PL/pgSQL** (estoque, cautelas,
+manutenção, histórico de chamados, auditoria) e permissões por **RLS**.
 
 ### Hospedagem e deploy
 
 ![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
+![GitHub Pages](https://img.shields.io/badge/GitHub_Pages-reserva-222222?style=for-the-badge&logo=githubpages&logoColor=white)
 
 ### Versionamento e ferramentas
 
 ![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
 ![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)
 ![VS Code](https://img.shields.io/badge/VS_Code-007ACC?style=for-the-badge)
-![Node.js](https://img.shields.io/badge/Node.js-testes-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
 ![Supabase CLI](https://img.shields.io/badge/Supabase_CLI-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)
+
+### Testes, design e documentação
+
+![node:test](https://img.shields.io/badge/node%3Atest-testes_unitários_e_integração-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Figma](https://img.shields.io/badge/Figma-protótipo-F24E1E?style=for-the-badge&logo=figma&logoColor=white)
+![Mermaid](https://img.shields.io/badge/Mermaid-diagramas-FF3670?style=for-the-badge&logo=mermaid&logoColor=white)
+![Markdown](https://img.shields.io/badge/Markdown-documentação-000000?style=for-the-badge&logo=markdown&logoColor=white)
 
 ## Como o sistema funciona
 
@@ -169,6 +190,7 @@ INFOTEC/
 │       ├── client-portal.js      # área do cliente
 │       ├── password-change.js    # troca de senha obrigatória no primeiro acesso
 │       ├── support-admin.js      # tela de chamados de suporte do administrador
+│       ├── mobile-menu.js        # menu lateral em gaveta no celular
 │       ├── support.js            # formulário de suporte
 │       └── infotec-contact.js    # formulário de contato comercial
 ├── docs/                         # documentação e guia do Supabase
@@ -182,6 +204,7 @@ INFOTEC/
 │   ├── senha.test.cjs            # testes unitários da troca de senha
 │   ├── patrimonio-manutencao.test.cjs # edição de patrimônios e manutenção
 │   └── integration/              # testes de integração com o Supabase real
+├── CONTRIBUTING.md               # como contribuir: branches, migrations, segurança e LGPD
 └── index.html                    # redireciona para o site institucional
 ```
 
