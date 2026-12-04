@@ -53,6 +53,14 @@
             message = 'E-mail ou senha inválidos.';
         } else if (code === 'email_not_confirmed' || text.includes('email not confirmed')) {
             message = 'Confirme seu e-mail pelo link enviado antes de entrar.';
+        } else if (code === 'user_already_exists' || code === 'email_exists' || text.includes('already registered')) {
+            message = 'Já existe uma conta com este e-mail.';
+        } else if (code === 'weak_password' || text.includes('password should be')) {
+            message = 'A senha é fraca. Use pelo menos 6 caracteres, misturando letras e números.';
+        } else if (code === 'signup_disabled' || text.includes('signups not allowed')) {
+            message = 'O cadastro de novas contas está desativado no Supabase (Authentication → Sign In / Providers).';
+        } else if (code === 'email_address_invalid' || text.includes('invalid format') || text.includes('email address') && text.includes('invalid')) {
+            message = 'Informe um e-mail válido.';
         } else if (code === 'over_request_rate_limit' || code === 'over_email_send_rate_limit' || error.status === 429) {
             message = 'Muitas tentativas em sequência. Aguarde alguns minutos e tente novamente.';
         } else if (code === 'PGRST116' || text.includes('cannot coerce the result')) {
@@ -138,15 +146,64 @@
             return data || [];
         },
 
+        // Lista todos os perfis (ativos e inativos). Quem pode receber bens é
+        // filtrado na tela por status "Ativo" (RN04).
         async listProfiles() {
             if (!client) throw new Error('Supabase não configurado.');
             const { data, error } = await client
                 .from('profiles')
-                .select('id,name,registration,active,departments(name)')
-                .eq('active', true)
+                .select('id,name,registration,role,active,departments(name)')
                 .order('name');
             if (error) throw error;
             return data || [];
+        },
+
+        // Cria uma conta de acesso a partir do painel do administrador.
+        // Usa um segundo cliente sem sessão persistida: assim o signUp não
+        // substitui a sessão do administrador logado. A chave continua sendo a
+        // pública; o perfil nasce como 'client' pelo trigger handle_new_user e
+        // só depois o administrador define a função (RLS: apenas admin altera).
+        async createUserAccount({ name, email, password, role, registration, department }) {
+            if (!client) throw new Error('Supabase não configurado.');
+            if (!VALID_ROLES.includes(role)) throw new Error('Função inválida.');
+
+            const config = window.STOCKFLOW_SUPABASE_CONFIG;
+            const signupClient = window.supabase.createClient(config.url, config.anonKey, {
+                auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'stockflow-admin-signup' }
+            });
+
+            const { data, error } = await signupClient.auth.signUp({
+                email,
+                password,
+                options: { data: { name } }
+            });
+            if (error) throw translateError(error);
+            if (!data.user || (Array.isArray(data.user.identities) && data.user.identities.length === 0)) {
+                throw new Error('Já existe uma conta com este e-mail.');
+            }
+            if (data.session) await signupClient.auth.signOut();
+
+            let departmentId = null;
+            if (department) {
+                const { data: existing, error: depError } = await client
+                    .from('departments').select('id').eq('name', department).maybeSingle();
+                if (depError) throw translateError(depError);
+                if (existing) {
+                    departmentId = existing.id;
+                } else {
+                    const { data: created, error: createError } = await client
+                        .from('departments').insert({ name: department }).select('id').single();
+                    if (createError) throw translateError(createError);
+                    departmentId = created.id;
+                }
+            }
+
+            const changes = { name, role, active: true };
+            if (registration) changes.registration = registration;
+            if (departmentId) changes.department_id = departmentId;
+            await service.updateProfile(data.user.id, changes);
+
+            return { id: data.user.id, emailConfirmationRequired: !data.session };
         },
 
         async createAsset(asset) {
@@ -365,12 +422,18 @@
             if (changes.registration !== undefined) payload.registration = changes.registration;
             if (changes.active !== undefined) payload.active = changes.active;
             if (changes.role !== undefined) payload.role = changes.role;
+            if (changes.department_id !== undefined) payload.department_id = changes.department_id;
 
-            const { error } = await client
+            const { data, error } = await client
                 .from('profiles')
                 .update(payload)
-                .eq('id', profileId);
-            if (error) throw error;
+                .eq('id', profileId)
+                .select('id');
+            if (error) throw translateError(error);
+            // RLS não gera erro ao bloquear um UPDATE: ele só não altera nenhuma linha.
+            if (!data || data.length === 0) {
+                throw new Error('Você não tem permissão para alterar este usuário.');
+            }
         },
 
         async listAuditLogs(limit = 100) {

@@ -43,7 +43,7 @@
 21. [Testes](#21-testes)
 22. [Deploy e execução](#22-deploy-e-execução)
 23. [Rastreabilidade dos requisitos](#23-rastreabilidade-dos-requisitos)
-24. [Limitações conhecidas e próximos passos](#24-limitações-conhecidas-e-próximos-passos)
+24. [Decisões de projeto e evolução futura](#24-decisões-de-projeto-e-evolução-futura)
 
 ---
 
@@ -132,7 +132,7 @@ escolas e instituições, almoxarifados e departamentos administrativos.
 |---|---|---|---|
 | PB01 | Criar identidade da Software House | Alta | ✅ Concluído |
 | PB02 | Criar protótipo do sistema | Alta | ✅ Concluído |
-| PB03 | Cadastrar usuários | Alta | ⚠️ Parcial: contas criadas no Supabase Auth e listadas no painel |
+| PB03 | Cadastrar usuários | Alta | ✅ Concluído: o administrador cria a conta, define a função e ativa ou desativa usuários pelo painel |
 | PB04 | Cadastrar produtos e bens | Alta | ✅ Concluído |
 | PB05 | Registrar entradas e saídas | Alta | ✅ Concluído |
 | PB06 | Cautelar bem para usuário | Alta | ✅ Concluído |
@@ -144,8 +144,10 @@ escolas e instituições, almoxarifados e departamentos administrativos.
 | PB12 | Realizar testes e documentar | Alta | ✅ Concluído (seções 21 e 22) |
 | PB13 | Modelar banco de dados | Alta | ✅ Concluído (seção 15) |
 | PB14 | Desenvolver autenticação | Crítica | ✅ Concluído (seção 18) |
-| PB15 | Testes de integração | Crítica | ✅ Roteiro documentado (seção 21.2) |
-| PB16 | Testes de usabilidade | Crítica | ✅ Roteiro documentado (seção 21.3) |
+| PB15 | Testes de integração | Crítica | ✅ Automatizados contra o Supabase real + roteiro manual (seção 21.2) |
+| PB16 | Testes de usabilidade | Crítica | ✅ Roteiro, métricas e questionário SUS (seção 21.3) |
+| PB18 | Pesquisar patrimônios | Média | ✅ Concluído |
+| PB19 | Gestão de usuários e permissões | Alta | ✅ Concluído |
 | PB17 | Publicar online | Alta | ✅ Concluído (Vercel) |
 
 ## 6. Sprint Backlog e evolução
@@ -157,7 +159,7 @@ O histórico do Git comprova cada etapa.
 | **Sprint 1 · Planejamento** | set/2026 (02 a 18) | Fundação | Identidade, problema, público-alvo, requisitos, protótipo no Figma, criação do repositório. |
 | **Sprint 2 · MVP visual (N1)** | set/2026 (25) | Aplicação navegável | Código estrutural do StockFlow, páginas INFOTEC, contato, suporte, documentação institucional, portal do cliente com dados simulados (LocalStorage). |
 | **Sprint 3 · Módulos** | nov/2026 (27) | Funcionalidades | Gestão de produtos, entradas e saídas, alertas de estoque mínimo, histórico, indicadores no dashboard, validação, acessibilidade e responsividade. |
-| **Sprint 4 · Produto funcional (N2)** | 30/nov a 04/dez/2026 | Banco, autenticação e deploy | Integração com Supabase (PostgreSQL, Auth, Storage), RLS, triggers, caixa de entrada comercial, perfil automático no cadastro, erros em português, deploy na Vercel. |
+| **Sprint 4 · Produto funcional (N2)** | 30/nov a 04/dez/2026 | Banco, autenticação e deploy | Integração com Supabase (PostgreSQL, Auth, Storage), RLS, triggers, caixa de entrada comercial, perfil automático no cadastro, erros em português, gestão de usuários e funções, pesquisa de patrimônios, segurança de perfis, testes de regras e de integração, deploy na Vercel. |
 
 ## 7. Requisitos funcionais
 
@@ -229,7 +231,7 @@ Critérios de aceitação:
 - [x] O sistema exibe os bens vinculados a cada pessoa.
 - [x] A consulta mostra número de patrimônio, descrição, data e situação.
 - [x] O sistema informa quando o usuário não possui bens cautelados.
-- [ ] Pesquisa de pessoa por texto (ver seção 24).
+- [x] É possível pesquisar pelo nome do responsável na lista de patrimônios.
 
 **HU03 · Área do cliente**
 > Como cliente, quero entrar com meu login e ver só os meus patrimônios e
@@ -247,7 +249,18 @@ Critérios de aceitação:
 Critérios de aceitação:
 - [x] Uma entrada soma ao saldo, e uma saída subtrai.
 - [x] Uma saída maior que o saldo é recusada.
-- [x] Produtos com saldo abaixo do mínimo aparecem como "Estoque baixo".
+- [x] Produtos com saldo abaixo ou igual ao mínimo aparecem como "Estoque baixo".
+
+**HU05 · Gestão de usuários**
+> Como administrador, quero cadastrar contas e definir a função de cada pessoa,
+> para controlar quem acessa o quê.
+
+Critérios de aceitação:
+- [x] O administrador cadastra nome, departamento, matrícula, e-mail, senha inicial e função.
+- [x] O administrador troca a função (cliente, operador, administrador) de outra conta.
+- [x] O administrador desativa e reativa contas. Uma conta desativada não entra no sistema e não recebe bens.
+- [x] O operador não consegue cadastrar usuários nem alterar funções (bloqueado na tela e no banco).
+- [x] O administrador não consegue rebaixar nem desativar a própria conta.
 
 ## 11. Protótipo e telas
 
@@ -260,7 +273,7 @@ Telas implementadas:
 |---|---|
 | Site institucional INFOTEC | [`pages/infotec.html`](../pages/infotec.html) |
 | Apresentação do StockFlow + login do administrador | [`pages/index.html`](../pages/index.html) |
-| Dashboard, patrimônios, cadastro de patrimônio, usuários, estoque, movimentações, caixa de entrada | [`pages/index.html`](../pages/index.html) (telas internas) |
+| Dashboard, patrimônios (com pesquisa), cadastro de patrimônio, usuários (com gestão de funções), cadastro de usuário, estoque, movimentações, caixa de entrada | [`pages/index.html`](../pages/index.html) (telas internas) |
 | Área do cliente (login, visão geral, meus patrimônios, minhas movimentações) | [`pages/cliente.html`](../pages/cliente.html) |
 | Suporte técnico com protocolo e anexo | [`pages/Indexsup.html`](../pages/Indexsup.html) |
 | Contato e contratação | [`pages/infotec-contato.html`](../pages/infotec-contato.html) |
@@ -349,6 +362,7 @@ O banco está versionado em migrations:
 | [`2026120201_contact_requests_staff_read.sql`](../supabase/migrations/2026120201_contact_requests_staff_read.sql) | Leitura da caixa comercial só pela equipe |
 | [`2026120202_client_portal_read.sql`](../supabase/migrations/2026120202_client_portal_read.sql) | Regras da área do cliente |
 | [`2026120401_handle_new_user.sql`](../supabase/migrations/2026120401_handle_new_user.sql) | Criação automática de perfil no cadastro |
+| [`2026120402_admin_manages_profiles.sql`](../supabase/migrations/2026120402_admin_manages_profiles.sql) | Função `is_admin()`: só o administrador altera perfis e funções; auditoria gravada apenas pelo trigger |
 
 Os dados de demonstração estão em [`supabase/seed.sql`](../supabase/seed.sql).
 Os scripts de verificação são [`verify.sql`](../supabase/verify.sql),
@@ -505,6 +519,7 @@ chamada passa por [`assets/js/supabase-service.js`](../assets/js/supabase-servic
 | `deleteStockItem` | `DELETE /rest/v1/stock_items?name=eq...` |
 | `createStockMovement` | `POST /rest/v1/stock_movements` |
 | `listProfiles` / `updateProfile` | `GET` / `PATCH /rest/v1/profiles` |
+| `createUserAccount` | `POST /auth/v1/signup` + `PATCH /rest/v1/profiles` |
 | `listAuditLogs` | `GET /rest/v1/audit_logs` |
 | `createSupportRequest` / `createContactRequest` | `POST /rest/v1/support_requests` / `contact_requests` |
 | `uploadSupportAttachment` | `POST /storage/v1/object/support-attachments/...` |
@@ -521,12 +536,13 @@ base nesse token.
 | Movimentações de estoque | ✅ | ✅ | — (histórico imutável, RN10) | — (histórico imutável, RN10) |
 | Patrimônios (`assets`) | ✅ | ✅ | ✅ status e responsável, por movimentação | Baixa lógica (status "Baixado"), para preservar o histórico |
 | Movimentações de patrimônio | ✅ | ✅ | — (RN10) | — (RN10) |
-| Perfis (`profiles`) | Automático no cadastro (trigger) | ✅ | ✅ no banco (`updateProfile`) | Ao excluir o usuário no Auth (cascade), se não houver bens ou movimentações ligados; senão, desativar (`active = false`) |
+| Usuários e perfis (`profiles`) | ✅ pelo painel (admin) | ✅ | ✅ função e status, pelo painel (admin) | Desativação (`active = false`), que bloqueia o acesso e preserva o histórico (RN10) |
 | Suporte e contato | ✅ (público) | ✅ (equipe) | ✅ status (equipe) | — |
 
 O CRUD completo, com as quatro operações na interface e no banco, está no
-**estoque**. Nos patrimônios e movimentações, a exclusão física foi trocada de
-propósito por baixa lógica e histórico imutável, como manda a RN10.
+**estoque**. Em patrimônios, movimentações e usuários, a exclusão física foi
+trocada de propósito por exclusão lógica (baixa ou desativação) e histórico
+imutável, como manda a RN10: apagar um usuário apagaria quem teve cada bem.
 
 ## 18. Autenticação e controle de acesso
 
@@ -562,18 +578,20 @@ sequenceDiagram
 | Sessão | `persistSession` e `autoRefreshToken`. A sessão sobrevive ao recarregar a página. | `supabase-client.js` |
 | Restauração da sessão | `getSessionProfile` ao abrir a página | `app.js`, `client-portal.js` |
 | Rotas protegidas | O painel só abre para `admin` e `operator`. O cliente é levado a `cliente.html`, e o admin que entra lá volta ao painel. | `app.js` (`openApp`, `loginCliente`), `client-portal.js` (`openPortal`) |
-| Cadastro | Trigger `handle_new_user` cria o perfil sempre como `client`. O papel nunca vem do navegador. | migration `2026120401` |
-| Autorização real | RLS no PostgreSQL com `auth.uid()` e a função `is_staff()` | migrations |
+| Cadastro | O administrador cria a conta no painel (`createUserAccount`). Um segundo cliente do Supabase, sem sessão, faz o `signUp`, para não derrubar a sessão do administrador. O trigger `handle_new_user` cria o perfil sempre como `client`. Depois, o administrador aplica a função escolhida, e a RLS só aceita essa alteração vinda de um admin. | `supabase-service.js`, `app.js` (`cadastrarUsuario`), migrations `2026120401` e `2026120402` |
+| Gestão de acesso | Tela de usuários: trocar função e desativar ou reativar. Só aparece para o admin, que não pode alterar a própria conta. | `app.js` (`ligarGestaoUsuarios`) |
+| Autorização real | RLS no PostgreSQL com `auth.uid()` e as funções `is_staff()` e `is_admin()` | migrations |
 
 ### 18.3 Perfis de acesso
 
 | Papel | Acesso |
 |---|---|
-| `admin` | Painel completo, usuários, auditoria e caixa de entrada |
+| `admin` | Painel completo, cadastro de usuários, troca de funções, ativação e desativação, auditoria e caixa de entrada |
 | `operator` | Painel operacional: patrimônio, estoque e movimentações |
 | `client` | Só a área do cliente, com os próprios bens e movimentações |
 
-Para promover uma conta, rode no SQL Editor do Supabase:
+A função de cada conta é trocada pelo próprio painel, na tela **Usuários**. O
+**primeiro administrador** precisa ser promovido uma vez no SQL Editor do Supabase:
 
 ```sql
 update public.profiles p set role = 'admin'
@@ -614,6 +632,8 @@ Erros inesperados são capturados globalmente (`error` e
 - **Só a chave pública** (*publishable*) fica no front-end, em `assets/js/supabase-config.js`. A chave `service_role` nunca entra no repositório. O `.gitignore` bloqueia `.env` e `.env.*`.
 - **RLS ativa em todas as 11 tabelas.** Mesmo alterando o JavaScript no navegador, o banco recusa o que o perfil não pode fazer.
 - **O papel nunca vem do cliente:** todo cadastro nasce como `client`.
+- **Só o administrador altera perfis e funções** (`is_admin()`). O operador não consegue se promover. Ao bloquear uma alteração, a RLS não altera nenhuma linha, e o sistema avisa "Você não tem permissão".
+- **A auditoria não pode ser forjada:** só o trigger grava em `audit_logs`, e a API só permite leitura.
 - **Contas desativadas** (`active = false`) são desconectadas no login.
 - **Anexos de suporte** ficam num bucket **privado**, com limite de 10 MB e só JPG, PNG, PDF ou DOC/DOCX. Só a equipe consegue ler.
 - **Auditoria automática** de alterações em `audit_logs`.
@@ -622,10 +642,13 @@ Erros inesperados são capturados globalmente (`error` e
 
 ## 21. Testes
 
-### 21.1 Testes automatizados (unitários)
+### 21.1 Testes automatizados (unitários): 13 testes
 
-[`tests/forms.test.cjs`](../tests/forms.test.cjs), com o test runner nativo do
-Node.js (`node:test`):
+Usam o test runner nativo do Node.js (`node:test`) e rodam automaticamente no
+**GitHub Actions** a cada push
+([`.github/workflows/pages.yml`](../.github/workflows/pages.yml)).
+
+[`tests/forms.test.cjs`](../tests/forms.test.cjs), formulários públicos:
 
 | Teste | O que verifica |
 |---|---|
@@ -634,18 +657,60 @@ Node.js (`node:test`):
 | Contato envia ao Supabase | Envio remoto sem ler LocalStorage |
 | Contato sem Supabase | Mantém o envio local como reserva |
 
+[`tests/regras.test.cjs`](../tests/regras.test.cjs), regras de negócio do painel:
+
+| Teste | Regra |
+|---|---|
+| Saldo abaixo do mínimo é estoque baixo | RN12 |
+| Saldo igual ao mínimo é estoque baixo | RN12 |
+| Saldo acima do mínimo é normal | RN12 |
+| Pesquisa por número de patrimônio | RF11 |
+| Pesquisa por descrição, sem diferenciar maiúsculas e acentos | RF11 |
+| Pesquisa por responsável | RF11 |
+| Pesquisa vazia devolve todos | RF11 |
+| Saída maior que o saldo é recusada | RN11 |
+| Só é possível cautelar patrimônio disponível | RN05 |
+
 ```bash
-node --test tests/forms.test.cjs
+node --test tests/forms.test.cjs tests/regras.test.cjs
 ```
 
-Rodam automaticamente no **GitHub Actions** a cada push, em
-[`.github/workflows/pages.yml`](../.github/workflows/pages.yml).
+Resultado em 04/12/2026: **13 aprovados, 0 falhas.**
 
 ### 21.2 Testes de integração (front-end + API + banco)
 
-Os testes abaixo exercitam o caminho completo: tela → supabase-js → API REST →
-PostgreSQL (RLS e triggers). Rodam no sistema online com uma conta `admin` e
-uma conta `client`.
+**Automatizados:** [`tests/integration/supabase.integration.test.cjs`](../tests/integration/supabase.integration.test.cjs)
+fala com o **Supabase real**: Auth, API REST e PostgreSQL com RLS e triggers,
+pelo mesmo caminho que o navegador usa. Os dados de teste são apagados no
+final.
+
+| Teste | O que prova | Conta |
+|---|---|---|
+| Configuração encontrada | O site aponta para o projeto Supabase | — |
+| Visitante não lê patrimônios | RLS bloqueia acesso sem login | — |
+| Visitante não lê a caixa comercial | RLS bloqueia acesso sem login | — |
+| Senha errada é recusada | Auth retorna 400 | — |
+| Admin: perfil com função admin | Login + leitura do perfil | admin |
+| Admin: estoque completo | CRUD + trigger soma a entrada + RN11 recusa a saída acima do saldo | admin |
+| Cliente: perfil com função client | Login + leitura do perfil | cliente |
+| Cliente não lê o estoque | RLS | cliente |
+| Cliente só vê os próprios bens | RLS da área do cliente | cliente |
+| Cliente não se promove a admin | RLS de perfis | cliente |
+| Cliente não cadastra patrimônio | RLS de escrita | cliente |
+
+```powershell
+$env:TEST_ADMIN_EMAIL="..."; $env:TEST_ADMIN_PASSWORD="..."
+$env:TEST_CLIENT_EMAIL="..."; $env:TEST_CLIENT_PASSWORD="..."
+node --test tests/integration/supabase.integration.test.cjs
+```
+
+Resultado em 04/12/2026, sem contas de teste configuradas: **4 aprovados,
+0 falhas e 7 pulados**. Os 7 testes com login rodam quando as variáveis
+acima são definidas.
+
+**Roteiro manual (pela interface):** exercita o caminho completo tela →
+supabase-js → API REST → PostgreSQL. Roda no sistema online com uma conta
+`admin` e uma conta `client`.
 
 | ID | Cenário | Passos | Resultado esperado | Resultado |
 |---|---|---|---|---|
@@ -666,6 +731,11 @@ uma conta `client`.
 | CT15 | Editar e excluir produto | Editar o nome → excluir | Alterações refletidas no banco | |
 | CT16 | Suporte com anexo | Enviar chamado com PDF, sem login | Protocolo exibido; arquivo no bucket privado | |
 | CT17 | Contato comercial | Enviar formulário de contato | Aparece na caixa de entrada do admin | |
+| CT18 | Pesquisa de patrimônio | Digitar parte do código ou da descrição | A lista filtra na hora (RF11) | |
+| CT19 | Cadastrar usuário | Admin → Usuários → Novo usuário (e-mail, senha, função) | Conta criada; aparece na lista com a função escolhida | |
+| CT20 | Trocar função | Admin muda um usuário de Cliente para Operador | Função atualizada; no próximo login, o usuário entra no painel | |
+| CT21 | Desativar usuário | Admin desativa uma conta → a conta tenta entrar | Login recusado: "Esta conta está desativada." | |
+| CT22 | Operador sem permissão | Operador tenta cadastrar usuário | "Somente o administrador pode cadastrar usuários." | |
 
 Para conferir no banco depois dos testes, rode
 [`supabase/final-check.sql`](../supabase/final-check.sql) no SQL Editor.
@@ -740,7 +810,8 @@ pull request da `dev` para a `main` → deploy automático. O GitHub Pages
 
 1. `git clone https://github.com/tvsinho8990-hub/INFOTEC.git` e `git checkout dev`.
 2. Abrir a pasta no VS Code e iniciar `index.html` com a extensão **Live Server**. Não abra por `file://`.
-3. Testes: `node --test tests/forms.test.cjs`.
+3. Testes unitários: `node --test tests/forms.test.cjs tests/regras.test.cjs`.
+4. Testes de integração: ver seção 21.2.
 
 ### 22.3 Banco
 
@@ -756,7 +827,7 @@ O guia completo está em [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
 
 | Requisito | Situação | Onde está |
 |---|---|---|
-| RF01 Cadastrar usuários | ⚠️ Parcial | Conta criada no Supabase Auth; perfil criado por trigger; listagem no painel |
+| RF01 Cadastrar usuários | ✅ | `createUserAccount` + tela "Novo usuário" (admin) |
 | RF02 Cadastrar produtos e bens | ✅ | `createStockItem`, `createAsset` |
 | RF03 Entradas e saídas | ✅ | `createStockMovement` + trigger `apply_stock_movement` |
 | RF04 Cautelar bem | ✅ | `createAssetMovement` + trigger `apply_asset_movement` |
@@ -766,7 +837,7 @@ O guia completo está em [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
 | RF08 Bens por usuário | ✅ | Tela de usuários (contagem) e área do cliente |
 | RF09 Situação do bem | ✅ | `assets.status` |
 | RF10 Histórico | ✅ | `asset_movements`, `stock_movements`, `audit_logs` |
-| RF11 Pesquisar bens | ❌ | Pendente (seção 24) |
+| RF11 Pesquisar bens | ✅ | Campo de pesquisa em Patrimônios (`filtrarPatrimonios`) |
 | RF12 Estoque baixo | ✅ | Indicador "Estoque baixo" no estoque e no dashboard |
 | RF13 Painel | ✅ | Dashboard |
 | RNF01 Navegadores | ✅ | Aplicação web padrão |
@@ -778,19 +849,26 @@ O guia completo está em [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
 | RNF07 GitHub | ✅ | Repositório e histórico de commits |
 | RNF08 Manutenção | ✅ | Camadas separadas + migrations versionadas |
 | RN01 a RN11 | ✅ | Constraints e triggers (seção 15) |
-| RN12 Estoque baixo "igual ao mínimo" | ⚠️ | Hoje só marca abaixo do mínimo (seção 24) |
+| RN12 Estoque baixo (abaixo ou igual ao mínimo) | ✅ | `estaComEstoqueBaixo` (`<=`), testado em `regras.test.cjs` |
 
-## 24. Limitações conhecidas e próximos passos
+## 24. Decisões de projeto e evolução futura
 
-| Item | Situação atual | Próximo passo |
+**Decisões tomadas** em relação ao documento da N1:
+
+| Tema | Decisão | Motivo |
 |---|---|---|
-| Gestão de usuários pelo painel (criar, excluir, trocar papel) | Feita no painel do Supabase | Tela de usuários usando `updateProfile` + Edge Function para criar e excluir contas |
-| Pesquisa de bens (RF11) | Não implementada na versão Supabase | Campo de busca por código e descrição na lista de patrimônios |
-| RN12 (saldo igual ao mínimo) | Marca só saldo **abaixo** do mínimo | Trocar `<` por `<=` em `situacaoEstoque` |
-| Situações "Extraviado" e "Devolvido" (doc. da N1) | Não existem no enum. Devolução volta para "Disponível". | Adicionar "Extraviado" ao `asset_status` |
-| Permissão de perfis | A regra `staff manage profiles` deixa um operador alterar papéis | Migration restringindo a alteração de `role` ao `admin` |
-| Recuperação de senha | Não implementada | `resetPasswordForEmail` do Supabase Auth |
-| Testes de integração automatizados | Roteiro manual (21.2) | Script Node com `fetch` contra o Supabase, usando contas de teste |
+| Situação "Devolvido" | A devolução volta o bem para **"Disponível"**, e o evento fica registrado como "Devolução" no histórico | É o que manda a RN08; um status "Devolvido" separado duplicaria "Disponível" |
+| Situação "Extraviado" | Registrado como **"Baixa"**, com o motivo na observação | Mantém um ciclo de vida simples: Disponível → Cautelado → Manutenção → Baixado |
+| Excluir usuário | **Desativar** em vez de apagar | Preserva o histórico de quem teve cada bem (RN10) |
+| Back-end | **Supabase (BaaS)** no lugar de servidor próprio (Flask/SQLite da versão anterior) | Banco gerenciado, API REST, autenticação e RLS prontos e seguros |
+
+**Evolução futura (fora do escopo da N2):**
+
+| Item | Como seria feito |
+|---|---|
+| Recuperação de senha pelo próprio usuário | `resetPasswordForEmail` do Supabase Auth |
+| Situação "Extraviado" própria | Novo valor no enum `asset_status` e ação no trigger |
+| Relatórios de inventário em PDF/planilha | Exportação a partir das telas de patrimônio e estoque |
 
 ---
 

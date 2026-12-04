@@ -125,9 +125,11 @@
             }));
 
             appState.usuarios = profiles.map((item) => ({
+                id: item.id,
                 nome: item.name,
                 departamento: item.departments ? item.departments.name : 'Sem departamento',
                 matricula: item.registration || '',
+                funcao: item.role,
                 status: item.active ? 'Ativo' : 'Inativo'
             }));
 
@@ -227,6 +229,8 @@
     let currentUser = null;
     let telaPendente = null;
     const isAdmin = () => Boolean(currentUser && currentUser.tipo === 'admin');
+    // Só o papel 'admin' (não o operador) gerencia contas e funções.
+    const isAdministrador = () => Boolean(isAdmin() && (!currentUser.papel || currentUser.papel === 'admin'));
     const autor = () => (isAdmin() ? currentUser.nome : REGISTRADO_POR);
     let currentScreen = 'dashboard';
     let navigationHistory = [];
@@ -268,7 +272,9 @@
 
     const findPatrimonio = (codigo) => appState.patrimonios.find((p) => p.codigo === codigo);
     const countByResponsavel = (nome) => appState.patrimonios.filter((p) => p.responsavel === nome).length;
-    const situacaoEstoque = (item) => (item.quantidade < item.minimo ? 'Estoque baixo' : 'Normal');
+    // RN12: itens abaixo OU iguais ao estoque mínimo são classificados como estoque baixo.
+    const estaComEstoqueBaixo = (item) => Number(item.quantidade) <= Number(item.minimo);
+    const situacaoEstoque = (item) => (estaComEstoqueBaixo(item) ? 'Estoque baixo' : 'Normal');
     const usuariosAtivos = () => appState.usuarios.filter((u) => u.status === 'Ativo');
 
     function resumoPatrimonios() {
@@ -290,7 +296,7 @@
             totalItens: appState.estoque.reduce((total, i) => total + i.quantidade, 0),
             entradasMes: soma('Entrada'),
             saidasMes: soma('Saída'),
-            estoqueBaixo: appState.estoque.filter((i) => i.quantidade < i.minimo).length
+            estoqueBaixo: appState.estoque.filter(estaComEstoqueBaixo).length
         };
     }
 
@@ -488,16 +494,58 @@
             : `<tr><td colspan="${colspan}" style="text-align:center;color:#68778d">Nenhum registro.</td></tr>`;
     };
 
+    // RF11: pesquisa por número de patrimônio, descrição ou responsável (sem diferenciar maiúsculas/acentos).
+    const semAcento = (s) => norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+    function filtrarPatrimonios(lista, termo) {
+        const busca = semAcento(termo);
+        if (!busca) return lista;
+        return lista.filter((item) => [item.codigo, item.descricao, item.responsavel]
+            .some((campo) => semAcento(campo).includes(busca)));
+    }
+
     function renderPatrimonios() {
-        setRows($('#patrimonioTable'), appState.patrimonios.map((item) => `
+        const campoBusca = document.getElementById('buscaPatrimonio');
+        const termo = campoBusca ? campoBusca.value : '';
+        const lista = filtrarPatrimonios(appState.patrimonios, termo);
+        if (termo.trim() && lista.length === 0) {
+            setRows($('#patrimonioTable'), [
+                `<tr><td colspan="5" style="text-align:center;color:#68778d">Nenhum patrimônio encontrado para "${esc(termo.trim())}".</td></tr>`
+            ], 5);
+            return;
+        }
+        setRows($('#patrimonioTable'), lista.map((item) => `
             <tr><td>${esc(item.codigo)}</td><td>${esc(item.descricao)}</td><td>${esc(item.categoria)}</td>
             <td>${esc(item.responsavel || SEM_RESPONSAVEL)}</td><td>${badge(item.status)}</td></tr>`), 5);
     }
 
+    const FUNCOES = { admin: 'Administrador', operator: 'Operador', client: 'Cliente' };
+
+    function acoesUsuario(u) {
+        if (!isAdministrador() || !u.id) return '<span style="color:#68778d">—</span>';
+        const proprio = currentUser && currentUser.id === u.id;
+        if (proprio) return '<span style="color:#68778d">Sua conta</span>';
+        const opcoes = Object.keys(FUNCOES).map((papel) =>
+            `<option value="${papel}"${papel === u.funcao ? ' selected' : ''}>${FUNCOES[papel]}</option>`).join('');
+        const ativo = u.status === 'Ativo';
+        return `
+            <label class="sr-only" for="funcao-${esc(u.id)}" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Função de ${esc(u.nome)}</label>
+            <select id="funcao-${esc(u.id)}" data-user-role="${esc(u.id)}" style="padding:6px 8px;border:1px solid #d6dde8;border-radius:6px">${opcoes}</select>
+            <button type="button" class="action-button" data-user-toggle="${esc(u.id)}" data-user-active="${ativo ? '1' : '0'}">${ativo ? 'Desativar' : 'Reativar'}</button>`;
+    }
+
     function renderUsuarios() {
+        const gerenciar = isAdministrador() && appState.usuarios.some((u) => u.id);
+        const cabecalho = $('#usuarios thead tr');
+        if (cabecalho) {
+            cabecalho.innerHTML = '<th>Nome</th><th>Departamento</th><th>Patrimônios</th><th>Função</th><th>Status</th>'
+                + (gerenciar ? '<th>Ações</th>' : '');
+        }
+        const colunas = gerenciar ? 6 : 5;
         setRows($('#usuarios tbody'), appState.usuarios.map((u) => `
             <tr><td>${esc(u.nome)}</td><td>${esc(u.departamento)}</td><td>${countByResponsavel(u.nome)}</td>
-            <td>${badge(u.status)}</td></tr>`), 4);
+            <td>${esc(FUNCOES[u.funcao] || 'Responsável')}</td><td>${badge(u.status)}</td>
+            ${gerenciar ? `<td style="white-space:nowrap">${acoesUsuario(u)}</td>` : ''}</tr>`), colunas);
     }
 
     function renderEstoque() {
@@ -522,12 +570,10 @@
 
         const alertas = $('#estoqueAlertas');
         if (alertas) {
-            const produtosBaixos = appState.estoque.filter(
-                (item) => Number(item.quantidade) < Number(item.minimo)
-            );
+            const produtosBaixos = appState.estoque.filter(estaComEstoqueBaixo);
 
             alertas.innerHTML = produtosBaixos.length
-                ? `<strong>Atenção: ${produtosBaixos.length} produto(s) abaixo do estoque mínimo.</strong>
+                ? `<strong>Atenção: ${produtosBaixos.length} produto(s) no limite ou abaixo do estoque mínimo.</strong>
                    <ul>${produtosBaixos.map((item) =>
                        `<li>${esc(item.produto)} — atual: ${Number(item.quantidade).toLocaleString('pt-BR')}; mínimo: ${Number(item.minimo).toLocaleString('pt-BR')}</li>`
                    ).join('')}</ul>`
@@ -794,7 +840,13 @@
                     window.location.assign('cliente.html');
                     return;
                 }
-                currentUser = { tipo: 'admin', nome: session.profile.name, usuario: session.user.email };
+                currentUser = {
+                    tipo: 'admin',
+                    papel: role,
+                    id: session.user.id,
+                    nome: session.profile.name,
+                    usuario: session.user.email
+                };
                 gravarSessao(currentUser);
                 if (erro) erro.style.display = 'none';
 
@@ -926,14 +978,34 @@
         }
 
         if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
-            await sincronizarPatrimoniosSupabase();
-            event.target.reset();
-            replaceWith('usuarios');
-            showAlert(
-                'usuarios',
-                'Novos usuários devem ser criados em Authentication → Users no Supabase e vinculados em profiles.',
-                true
-            );
+            if (!isAdministrador()) {
+                await sincronizarPatrimoniosSupabase();
+                showAlert('cadastro-usuario', 'Somente o administrador pode cadastrar usuários.', true);
+                return;
+            }
+            const botao = event.target.querySelector('button[type="submit"]');
+            if (botao) botao.disabled = true;
+            try {
+                const conta = await window.STOCKFLOW_SERVICE.createUserAccount({
+                    name: resultado.nome,
+                    email: val('emailUsuario').trim().toLowerCase(),
+                    password: val('senhaUsuario'),
+                    role: val('funcaoUsuario') || 'client',
+                    registration: val('matriculaUsuario').trim(),
+                    department: val('departamentoUsuario').trim()
+                });
+                await sincronizarPatrimoniosSupabase();
+                event.target.reset();
+                replaceWith('usuarios');
+                showAlert('usuarios', conta.emailConfirmationRequired
+                    ? `Usuário ${resultado.nome} cadastrado. Ele precisa confirmar o e-mail antes do primeiro acesso.`
+                    : `Usuário ${resultado.nome} cadastrado e pronto para entrar.`);
+            } catch (error) {
+                await sincronizarPatrimoniosSupabase();
+                showAlert('cadastro-usuario', error.message || 'Não foi possível cadastrar o usuário.', true);
+            } finally {
+                if (botao) botao.disabled = false;
+            }
             return;
         }
 
@@ -1284,6 +1356,67 @@
         }
     }
 
+    function ligarBuscaPatrimonio() {
+        const campo = document.getElementById('buscaPatrimonio');
+        if (campo) campo.addEventListener('input', renderPatrimonios);
+    }
+
+    // Gestão de usuários (somente administrador): trocar função e ativar/desativar.
+    // A desativação substitui a exclusão para preservar o histórico (RN10):
+    // a conta deixa de entrar no sistema e de receber bens (RN04).
+    function ligarGestaoUsuarios() {
+        const tabela = $('#usuarios table');
+        if (!tabela) return;
+
+        const servico = () => window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured
+            ? window.STOCKFLOW_SERVICE : null;
+
+        tabela.addEventListener('change', async (event) => {
+            const select = event.target.closest('[data-user-role]');
+            if (!select || !isAdministrador() || !servico()) return;
+            const usuario = appState.usuarios.find((u) => u.id === select.dataset.userRole);
+            if (!usuario) return;
+            const novaFuncao = select.value;
+            if (!window.confirm(`Alterar a função de ${usuario.nome} para ${FUNCOES[novaFuncao]}?`)) {
+                select.value = usuario.funcao;
+                return;
+            }
+            select.disabled = true;
+            try {
+                await servico().updateProfile(usuario.id, { role: novaFuncao });
+                await sincronizarPatrimoniosSupabase();
+                showAlert('usuarios', `Função de ${usuario.nome} alterada para ${FUNCOES[novaFuncao]}.`);
+            } catch (error) {
+                select.value = usuario.funcao;
+                showAlert('usuarios', error.message || 'Não foi possível alterar a função.', true);
+            } finally {
+                select.disabled = false;
+            }
+        });
+
+        tabela.addEventListener('click', async (event) => {
+            const botao = event.target.closest('[data-user-toggle]');
+            if (!botao || !isAdministrador() || !servico()) return;
+            const usuario = appState.usuarios.find((u) => u.id === botao.dataset.userToggle);
+            if (!usuario) return;
+            const ativar = botao.dataset.userActive !== '1';
+            const pergunta = ativar
+                ? `Reativar a conta de ${usuario.nome}?`
+                : `Desativar a conta de ${usuario.nome}? Ela não poderá mais entrar no sistema nem receber patrimônios. O histórico é mantido.`;
+            if (!window.confirm(pergunta)) return;
+            botao.disabled = true;
+            try {
+                await servico().updateProfile(usuario.id, { active: ativar });
+                await sincronizarPatrimoniosSupabase();
+                showAlert('usuarios', `Conta de ${usuario.nome} ${ativar ? 'reativada' : 'desativada'}.`);
+            } catch (error) {
+                showAlert('usuarios', error.message || 'Não foi possível alterar a conta.', true);
+            } finally {
+                botao.disabled = false;
+            }
+        });
+    }
+
     function ligarMenuMovel() {
         const botao = document.getElementById('menuToggle');
         const nav = document.getElementById('siteNav');
@@ -1334,6 +1467,8 @@
         injetarFormularios();
         ligarRotulos();
         ligarMenuMovel();
+        ligarBuscaPatrimonio();
+        ligarGestaoUsuarios();
         renderAll();
         if (storageRecoveryWarning) {
             showAlert('dashboard', storageRecoveryWarning, true);
@@ -1349,6 +1484,8 @@
                 }
                 currentUser = {
                     tipo: 'admin',
+                    papel: session.profile.role,
+                    id: session.user.id,
                     nome: session.profile.name,
                     usuario: session.user.email
                 };
@@ -1368,7 +1505,8 @@
         if (typeof window.addEventListener === 'function') window.addEventListener('hashchange', routeFromHash);
         window.StockFlow = {
             core: { cadastrarPatrimonioCore, cadastrarUsuarioCore, cadastrarProdutoCore, editarProdutoCore, excluirProdutoCore, registrarMovimentacaoCore, registrarEstoqueCore,
-                    resumoPatrimonios, resumoEstoque, autenticar, patrimoniosDoCliente, dataCautela, esc, toBR },
+                    resumoPatrimonios, resumoEstoque, autenticar, patrimoniosDoCliente, dataCautela, esc, toBR,
+                    situacaoEstoque, filtrarPatrimonios },
             getState: () => appState,
             setCurrentUser: (conta) => { currentUser = conta; },
             resetState

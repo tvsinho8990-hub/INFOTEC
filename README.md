@@ -161,7 +161,10 @@ INFOTEC/
 ├── supabase/
 │   ├── migrations/               # schema versionado do banco
 │   └── seed.sql                  # dados de demonstração
-├── tests/forms.test.cjs          # testes dos formulários
+├── tests/
+│   ├── forms.test.cjs            # testes unitários dos formulários
+│   ├── regras.test.cjs           # testes unitários das regras de negócio
+│   └── integration/              # testes de integração com o Supabase real
 └── index.html                    # redireciona para o site institucional
 ```
 
@@ -181,8 +184,15 @@ INFOTEC/
 ### Testes
 
 ```bash
-node --test tests/forms.test.cjs
+# Unitários (13 testes, rodam também no GitHub Actions)
+node --test tests/forms.test.cjs tests/regras.test.cjs
+
+# Integração com o Supabase real (contas de teste nas variáveis de ambiente)
+node --test tests/integration/supabase.integration.test.cjs
 ```
+
+Detalhes e roteiros de integração e usabilidade:
+[docs/DOCUMENTACAO_COMPLETA.md, seção 21](docs/DOCUMENTACAO_COMPLETA.md#21-testes).
 
 ## Como subir online (deploy)
 

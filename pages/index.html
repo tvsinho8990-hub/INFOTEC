@@ -699,8 +699,12 @@
 
         <div class="content-box">
 
-            <div class="box-header">
+            <div class="box-header" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
                 <h3>Patrimônios cadastrados</h3>
+                <label for="buscaPatrimonio" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Pesquisar patrimônio</label>
+                <input id="buscaPatrimonio" type="search" maxlength="100"
+                       placeholder="Pesquisar por número, descrição ou responsável"
+                       style="flex:1;min-width:220px;max-width:380px;padding:10px 12px;border:1px solid #d6dde8;border-radius:8px;font:inherit">
             </div>
 
             <table class="table">
@@ -1080,6 +1084,52 @@
                     placeholder="Ex.: 001245"
                         required
                     >
+
+                </div>
+
+
+                <div class="field">
+
+                    <label for="emailUsuario">E-mail de acesso</label>
+
+                    <input
+                        id="emailUsuario"
+                        type="email"
+                        maxlength="150"
+                        autocomplete="off"
+                        placeholder="nome@empresa.com"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="field">
+
+                    <label for="senhaUsuario">Senha inicial</label>
+
+                    <input
+                        id="senhaUsuario"
+                        type="password"
+                        minlength="6"
+                        maxlength="72"
+                        autocomplete="new-password"
+                        placeholder="Mínimo de 6 caracteres"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="field full">
+
+                    <label for="funcaoUsuario">Função (permissão de acesso)</label>
+
+                    <select id="funcaoUsuario" required>
+                        <option value="client">Cliente: acessa só a área do cliente</option>
+                        <option value="operator">Operador: patrimônio, estoque e movimentações</option>
+                        <option value="admin">Administrador: acesso completo e gestão de usuários</option>
+                    </select>
 
                 </div>
 
