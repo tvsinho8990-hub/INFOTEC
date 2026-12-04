@@ -26,6 +26,7 @@ nome todos os arquivos de `supabase/migrations/`:
 | 8 | `2026120502_rename_asset_condition_ruim.sql` | Conservação "Necessita manutenção" vira "Ruim" |
 | 9 | `2026120503_support_requests_portal.sql` | Status do suporte e vínculo do chamado ao cliente |
 | 10 | `2026120504_support_ticket_details.sql` | Detalhes e histórico dos chamados |
+| 11 | `2026120601_admin_controle_total.sql` | Admin exclui usuários e patrimônios; libera contas presas na confirmação de e-mail |
 
 No fim, rode `notify pgrst, 'reload schema';`. Todas as migrations podem rodar
 de novo sem erro, mas sempre **todas e em ordem**: as primeiras recriam funções

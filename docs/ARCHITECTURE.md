@@ -55,7 +55,7 @@ qual migration falta quando o banco está desatualizado.
 
 ## Banco de dados
 
-- `supabase/migrations/`: 10 migrations versionadas (tabelas, enums, RLS,
+- `supabase/migrations/`: 11 migrations versionadas (tabelas, enums, RLS,
   triggers, funções e bucket). Todas podem rodar de novo sem erro.
 - `supabase/seed.sql`: dados de demonstração; não sobrescreve dados existentes.
 - `supabase/verify.sql` e `supabase/test.sql`: conferência da instalação.

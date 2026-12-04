@@ -947,6 +947,9 @@
                         <div class="table-actions">
                             <button type="button" class="secondary-button btn-sm" data-asset-action="edit" data-asset-id="${esc(item.id || item.codigo)}" data-asset-code="${esc(item.codigo)}">Editar</button>
                             <button type="button" class="warning-button btn-sm" data-asset-action="maintenance" data-asset-id="${esc(item.id || item.codigo)}" data-asset-code="${esc(item.codigo)}" aria-disabled="${bloqueadoManutencao ? 'true' : 'false'}" title="${esc(tituloManutencao)}">Manutenção</button>
+                            ${item.status === 'Baixado'
+                                ? `<button type="button" class="secondary-button btn-sm" data-asset-action="reactivate" data-asset-id="${esc(item.id || item.codigo)}" data-asset-code="${esc(item.codigo)}">Reativar</button>`
+                                : `<button type="button" class="secondary-button btn-sm" data-asset-action="deactivate" data-asset-id="${esc(item.id || item.codigo)}" data-asset-code="${esc(item.codigo)}" title="Dar baixa: o bem sai de uso, mas continua no histórico">Desativar</button>`}
                             <button type="button" class="danger-button btn-sm" data-asset-action="delete" data-asset-id="${esc(item.id || item.codigo)}" data-asset-code="${esc(item.codigo)}">Excluir</button>
                         </div>
                     </td>
@@ -1021,7 +1024,57 @@
             <label class="sr-only" for="funcao-${esc(u.id)}" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Função de ${esc(u.nome)}</label>
             <select id="funcao-${esc(u.id)}" data-user-role="${esc(u.id)}" style="padding:6px 8px;border:1px solid #d6dde8;border-radius:6px">${opcoes}</select>
             <button type="button" class="action-button" data-user-reset="${esc(u.id)}">Resetar senha</button>
-            <button type="button" class="action-button" data-user-toggle="${esc(u.id)}" data-user-active="${ativo ? '1' : '0'}">${ativo ? 'Desativar' : 'Reativar'}</button>`;
+            <button type="button" class="action-button" data-user-toggle="${esc(u.id)}" data-user-active="${ativo ? '1' : '0'}">${ativo ? 'Desativar' : 'Reativar'}</button>
+            <button type="button" class="danger-button btn-sm" data-user-delete="${esc(u.id)}">Excluir</button>`;
+    }
+
+    // Exclusão definitiva de usuário (somente admin). Os bens que estavam com a
+    // pessoa voltam a ficar disponíveis; o histórico antigo é mantido.
+    // O banco (admin_delete_user) aplica a mesma regra.
+    function excluirUsuarioCore({ id, nome }, idUsuarioAtual) {
+        const usuario = appState.usuarios.find((u) => (id && u.id === id) || (!id && u.nome === nome));
+        if (!usuario) return { ok: false, erro: 'Usuário não encontrado.' };
+        if (idUsuarioAtual && usuario.id === idUsuarioAtual) return { ok: false, erro: 'Você não pode excluir a sua própria conta.' };
+
+        let liberados = 0;
+        appState.patrimonios.forEach((bem) => {
+            if (bem.responsavel !== usuario.nome) return;
+            if (bem.status === 'Cautelado') {
+                bem.status = 'Disponível';
+                appState.movimentacoes.unshift({
+                    data: hojeISO(), patrimonio: bem.codigo, acao: 'Devolução',
+                    responsavel: SEM_RESPONSAVEL, registradoPor: autor()
+                });
+            }
+            bem.responsavel = SEM_RESPONSAVEL;
+            liberados += 1;
+        });
+        appState.usuarios = appState.usuarios.filter((u) => u !== usuario);
+        return { ok: true, nome: usuario.nome, liberados };
+    }
+
+    // Desativar patrimônio = baixa (reversível pelo botão Reativar).
+    function desativarPatrimonioCore({ id, codigo }) {
+        const bem = findPatrimonioByIdOrCode(id, codigo);
+        if (!bem) return { ok: false, erro: 'Patrimônio não encontrado.' };
+        if (bem.status === 'Baixado') return { ok: false, erro: `${bem.codigo} já está desativado.` };
+        if (bem.status === 'Cautelado') {
+            return { ok: false, erro: `${bem.codigo} está cautelado com ${bem.responsavel}. Registre a devolução antes de desativar.` };
+        }
+        if (bem.status === 'Manutenção' || manutencaoAbertaDoPatrimonio(bem)) {
+            return { ok: false, erro: `${bem.codigo} está em manutenção. Conclua a manutenção antes de desativar.` };
+        }
+        const resultado = registrarMovimentacaoCore({ patrimonio: bem.codigo, acao: 'Baixa', data: hojeISO() });
+        return resultado.ok ? { ok: true, codigo: bem.codigo } : resultado;
+    }
+
+    function reativarPatrimonioCore({ id, codigo }) {
+        const bem = findPatrimonioByIdOrCode(id, codigo);
+        if (!bem) return { ok: false, erro: 'Patrimônio não encontrado.' };
+        if (bem.status !== 'Baixado') return { ok: false, erro: `${bem.codigo} não está desativado.` };
+        bem.status = 'Disponível';
+        bem.responsavel = SEM_RESPONSAVEL;
+        return { ok: true, codigo: bem.codigo };
     }
 
     function renderUsuarios() {
@@ -2188,6 +2241,14 @@
                     abrirModalNovaManutencao(assetId, assetCode);
                     return;
                 }
+                if (acao === 'deactivate' || acao === 'reactivate') {
+                    await alternarAtivoPatrimonio(acao, assetId, assetCode);
+                    return;
+                }
+                if (acao === 'delete' && isAdministrador() && window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
+                    await excluirPatrimonioAdmin(assetId, assetCode);
+                    return;
+                }
                 if (acao === 'delete') {
                     const bem = findPatrimonioByIdOrCode(assetId, assetCode);
                     if (!bem) return;
@@ -2514,6 +2575,118 @@
         });
     }
 
+    async function alternarAtivoPatrimonio(acao, assetId, assetCode) {
+        const bem = findPatrimonioByIdOrCode(assetId, assetCode);
+        if (!bem) return;
+        const desativar = acao === 'deactivate';
+        const snapshot = clone(appState);
+        const previa = desativar
+            ? desativarPatrimonioCore({ id: assetId, codigo: assetCode })
+            : reativarPatrimonioCore({ id: assetId, codigo: assetCode });
+        appState = snapshot;
+        if (!previa.ok) {
+            renderAll();
+            showAlert('patrimonios', previa.erro, true);
+            return;
+        }
+        const pergunta = desativar
+            ? `Desativar o patrimônio ${bem.codigo} — ${bem.descricao}?\n\nEle não poderá ser cautelado nem movimentado, mas continua no histórico. Dá para reativar depois.`
+            : `Reativar o patrimônio ${bem.codigo} — ${bem.descricao}? Ele volta a ficar disponível.`;
+        if (!window.confirm(pergunta)) {
+            renderAll();
+            return;
+        }
+
+        const servico = window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured ? window.STOCKFLOW_SERVICE : null;
+        try {
+            if (servico) {
+                if (desativar) {
+                    await servico.createAssetMovement({ patrimonio: bem.codigo, acao: 'Baixa', responsavel: SEM_RESPONSAVEL, data: hojeISO() });
+                } else {
+                    await servico.reactivateAsset(bem.id);
+                }
+                await sincronizarPatrimoniosSupabase();
+            } else {
+                const atual = findPatrimonioByIdOrCode(assetId, assetCode);
+                if (desativar) desativarPatrimonioCore({ id: atual.id, codigo: atual.codigo });
+                else reativarPatrimonioCore({ id: atual.id, codigo: atual.codigo });
+                if (!saveState()) {
+                    appState = snapshot;
+                    renderAll();
+                    showAlert('patrimonios', 'Não foi possível salvar. A alteração foi desfeita.', true);
+                    return;
+                }
+                renderAll();
+            }
+            showAlert('patrimonios', `Patrimônio ${bem.codigo} ${desativar ? 'desativado' : 'reativado'}.`);
+        } catch (error) {
+            console.error(error);
+            appState = snapshot;
+            if (servico) await sincronizarPatrimoniosSupabase();
+            else renderAll();
+            showAlert('patrimonios', error.message || 'Não foi possível alterar o patrimônio.', true);
+        }
+    }
+
+    // Admin exclui qualquer patrimônio, inclusive com histórico (apagado junto).
+    async function excluirPatrimonioAdmin(assetId, assetCode) {
+        const bem = findPatrimonioByIdOrCode(assetId, assetCode);
+        if (!bem) return;
+        const movs = appState.movimentacoes.filter((m) => m.patrimonio === bem.codigo).length;
+        const mnts = appState.manutencoes.filter((m) => (bem.id && m.assetId === bem.id) || m.patrimonioCodigo === bem.codigo).length;
+        const aviso = movs || mnts
+            ? `\n\nATENÇÃO: também serão apagadas ${movs} movimentação(ões) e ${mnts} manutenção(ões) deste bem. Para manter o histórico, use "Desativar".`
+            : '';
+        if (!window.confirm(`Excluir DEFINITIVAMENTE o patrimônio "${bem.codigo} — ${bem.descricao}"?${aviso}`)) return;
+        try {
+            await window.STOCKFLOW_SERVICE.adminDeleteAsset(bem.id || assetId);
+            await sincronizarPatrimoniosSupabase();
+            showAlert('patrimonios', `Patrimônio ${bem.codigo} excluído.`);
+        } catch (error) {
+            console.error(error);
+            await sincronizarPatrimoniosSupabase();
+            showAlert('patrimonios', error.message || 'Não foi possível excluir o patrimônio.', true);
+        }
+    }
+
+    function ligarExclusaoUsuarios() {
+        const tabela = $('#usuarios table');
+        if (!tabela) return;
+        tabela.addEventListener('click', async (event) => {
+            const botao = event.target.closest('[data-user-delete]');
+            if (!botao || !isAdministrador()) return;
+            const servico = window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured ? window.STOCKFLOW_SERVICE : null;
+            if (!servico) return;
+            const usuario = appState.usuarios.find((u) => u.id === botao.dataset.userDelete);
+            if (!usuario) return;
+
+            const snapshot = clone(appState);
+            const previa = excluirUsuarioCore({ id: usuario.id }, currentUser && currentUser.id);
+            appState = snapshot;
+            if (!previa.ok) {
+                showAlert('usuarios', previa.erro, true);
+                return;
+            }
+            const pergunta = `Excluir DEFINITIVAMENTE a conta de ${usuario.nome}?\n\n`
+                + '• O login e o perfil serão apagados (não dá para desfazer).\n'
+                + (previa.liberados ? `• ${previa.liberados} patrimônio(s) com a pessoa voltarão a ficar disponíveis.\n` : '')
+                + '• Movimentações e chamados antigos continuam no histórico, sem o nome.\n\n'
+                + 'Para só bloquear o acesso, use "Desativar".';
+            if (!window.confirm(pergunta)) return;
+
+            botao.disabled = true;
+            try {
+                await servico.adminDeleteUser(usuario.id);
+                await sincronizarPatrimoniosSupabase();
+                showAlert('usuarios', `Conta de ${usuario.nome} excluída.`);
+            } catch (error) {
+                botao.disabled = false;
+                await sincronizarPatrimoniosSupabase();
+                showAlert('usuarios', error.message || 'Não foi possível excluir o usuário.', true);
+            }
+        });
+    }
+
     function ligarMenuMovel() {
         const botao = document.getElementById('menuToggle');
         const nav = document.getElementById('siteNav');
@@ -2568,6 +2741,7 @@
         ligarBuscaPatrimonio();
         ligarFiltros();
         ligarGestaoUsuarios();
+        ligarExclusaoUsuarios();
         renderAll();
         if (storageRecoveryWarning) {
             showAlert('dashboard', storageRecoveryWarning, true);
@@ -2605,6 +2779,7 @@
         if (typeof window.addEventListener === 'function') window.addEventListener('hashchange', routeFromHash);
         window.StockFlow = {
             core: { cadastrarPatrimonioCore, editarPatrimonioCore, excluirPatrimonioCore,
+                desativarPatrimonioCore, reativarPatrimonioCore, excluirUsuarioCore,
                     encaminharManutencaoCore, atualizarStatusManutencaoCore, manutencaoAbertaDoPatrimonio,
                     historicoManutencoesDoPatrimonio, resumoManutencoes,
                     cadastrarUsuarioCore, cadastrarProdutoCore, editarProdutoCore, excluirProdutoCore, registrarMovimentacaoCore, registrarEstoqueCore,

@@ -119,7 +119,9 @@ O sistema tem quatro frentes, todas ligadas ao mesmo banco no Supabase:
      (Aceita, Recusada, Em andamento, Concluída), prazo e observação, com
      histórico de cada mudança.
    - **Usuários:** o administrador cria contas com senha provisória, define a
-     função, reseta senhas e desativa usuários.
+     função, reseta senhas e desativa, reativa ou exclui usuários.
+   - **Patrimônios:** além de editar, o bem pode ser **desativado** (baixa,
+     reversível pelo botão Reativar) ou **excluído** de vez pelo admin.
 3. **Área do cliente** (`pages/cliente.html`): o cliente faz login e vê apenas
    os patrimônios e movimentações ligados a ele. Também abre chamados de
    suporte (com telefone, patrimônio relacionado e impacto) e acompanha o
@@ -211,7 +213,7 @@ INFOTEC/
 │   ├── infotec-contato.html      # contato comercial
 │   └── Indexsup.html             # redireciona para a área do cliente
 ├── supabase/
-│   ├── migrations/               # schema versionado do banco (10 migrations)
+│   ├── migrations/               # schema versionado do banco (11 migrations)
 │   ├── seed.sql                  # dados de demonstração
 │   └── verify.sql                # conferência da instalação
 ├── tests/
@@ -240,7 +242,7 @@ INFOTEC/
 ### Testes
 
 ```bash
-# Unitários (28 testes, rodam também no GitHub Actions)
+# Unitários (32 testes, rodam também no GitHub Actions)
 node --test tests/forms.test.cjs tests/regras.test.cjs tests/senha.test.cjs tests/patrimonio-manutencao.test.cjs
 
 # Integração com o Supabase real (contas de teste nas variáveis de ambiente)
@@ -297,7 +299,7 @@ npx supabase db push --remote
 
 Sem a CLI, abra o **SQL Editor** do Supabase e rode cada arquivo de
 `supabase/migrations/` **em ordem de nome** (de `2026112801_...` até
-`2026120504_...`). No fim, rode `notify pgrst, 'reload schema';`. Todas podem
+`2026120601_...`). No fim, rode `notify pgrst, 'reload schema';`. Todas podem
 rodar de novo sem erro. Se faltar alguma, o próprio sistema mostra uma mensagem
 dizendo qual migration aplicar.
 

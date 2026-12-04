@@ -274,3 +274,59 @@ test('Teste 5 — Integridade impede segunda manutenção aberta e edição manu
     });
     assert.equal(reabrirConcluida.ok, false);
 });
+
+test('Teste 6 — Desativar patrimônio disponível dá baixa e Reativar volta para Disponível', () => {
+    const { StockFlow } = loadAppContext();
+    const estado = () => StockFlow.getState();
+    const bem = estado().patrimonios.find((p) => p.codigo === 'PT-0002');
+    assert.equal(bem.status, 'Disponível');
+
+    const desativado = StockFlow.core.desativarPatrimonioCore({ id: bem.id, codigo: 'PT-0002' });
+    assert.equal(desativado.ok, true);
+    assert.equal(estado().patrimonios.find((p) => p.codigo === 'PT-0002').status, 'Baixado');
+    assert.equal(estado().movimentacoes[0].acao, 'Baixa');
+    assert.equal(estado().movimentacoes[0].patrimonio, 'PT-0002');
+
+    const deNovo = StockFlow.core.desativarPatrimonioCore({ id: bem.id, codigo: 'PT-0002' });
+    assert.equal(deNovo.ok, false);
+    assert.match(deNovo.erro, /já está desativado/);
+
+    const reativado = StockFlow.core.reativarPatrimonioCore({ id: bem.id, codigo: 'PT-0002' });
+    assert.equal(reativado.ok, true);
+    assert.equal(estado().patrimonios.find((p) => p.codigo === 'PT-0002').status, 'Disponível');
+});
+
+test('Teste 7 — Não desativa patrimônio cautelado nem reativa o que está ativo', () => {
+    const { StockFlow } = loadAppContext();
+    const cautelado = StockFlow.core.desativarPatrimonioCore({ codigo: 'PT-0001' });
+    assert.equal(cautelado.ok, false);
+    assert.match(cautelado.erro, /devolução/);
+
+    const ativo = StockFlow.core.reativarPatrimonioCore({ codigo: 'PT-0002' });
+    assert.equal(ativo.ok, false);
+    assert.match(ativo.erro, /não está desativado/);
+});
+
+test('Teste 8 — Excluir usuário libera os bens dele e registra a devolução', () => {
+    const { StockFlow } = loadAppContext();
+    const estado = () => StockFlow.getState();
+    const bensAntes = estado().patrimonios.filter((p) => p.responsavel === 'João Silva');
+    assert.ok(bensAntes.length > 0);
+
+    const res = StockFlow.core.excluirUsuarioCore({ nome: 'João Silva' });
+    assert.equal(res.ok, true);
+    assert.equal(res.liberados, bensAntes.length);
+    assert.equal(estado().usuarios.some((u) => u.nome === 'João Silva'), false);
+    assert.equal(estado().patrimonios.some((p) => p.responsavel === 'João Silva'), false);
+    assert.equal(estado().patrimonios.find((p) => p.codigo === 'PT-0001').status, 'Disponível');
+    assert.equal(estado().movimentacoes[0].acao, 'Devolução');
+});
+
+test('Teste 9 — Admin não exclui a própria conta', () => {
+    const { StockFlow } = loadAppContext();
+    const usuario = StockFlow.getState().usuarios[0];
+    usuario.id = 'meu-id';
+    const res = StockFlow.core.excluirUsuarioCore({ id: 'meu-id' }, 'meu-id');
+    assert.equal(res.ok, false);
+    assert.match(res.erro, /própria conta/);
+});

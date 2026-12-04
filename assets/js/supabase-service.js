@@ -64,6 +64,8 @@
           file: '2026120504_support_ticket_details.sql', feature: 'Os detalhes do chamado de suporte' },
         { names: ['asset_maintenances', 'open_asset_maintenance', 'update_asset_maintenance_status'],
           file: '2026120501_asset_maintenances.sql', feature: 'A estrutura de manutenção' },
+        { names: ['admin_delete_user', 'admin_delete_asset'],
+          file: '2026120601_admin_controle_total.sql', feature: 'A exclusão de usuários e patrimônios' },
         { names: ['clear_password_change_flag', 'admin_reset_password', 'must_change_password'],
           file: '2026120403_password_change.sql', feature: 'A troca de senha' }
     ];
@@ -124,6 +126,9 @@
             message = 'Por segurança, saia e entre novamente antes de trocar a senha.';
         } else if (isMissingStructure(error)) {
             message = missingStructureMessage(text);
+        } else if (code === 'email_address_not_authorized' || text.includes('not authorized') || text.includes('error sending confirmation')) {
+            message = 'O Supabase tentou enviar um e-mail de confirmação e não conseguiu (o e-mail padrão dele só entrega para a equipe do projeto). '
+                + 'Desligue "Confirm email" em Authentication → Sign In / Providers → Email e cadastre de novo.';
         } else if (code === 'signup_disabled' || text.includes('signups not allowed')) {
             message = 'O cadastro de novas contas está desativado no Supabase (Authentication → Sign In / Providers).';
         } else if (code === 'email_address_invalid' || text.includes('invalid format') || text.includes('email address') && text.includes('invalid')) {
@@ -632,6 +637,33 @@
                 new_password: temporaryPassword
             });
             if (error) throw error;
+        },
+
+        async adminDeleteAsset(assetId) {
+            if (!client) throw new Error('Supabase não configurado.');
+            if (!assetId) throw new Error('Patrimônio não informado.');
+            const { error } = await client.rpc('admin_delete_asset', { target_asset: assetId });
+            if (error) throw translateError(error);
+        },
+
+        // Reativar um patrimônio baixado: volta a ficar disponível, sem responsável.
+        async reactivateAsset(assetId) {
+            if (!client) throw new Error('Supabase não configurado.');
+            const { data, error } = await client
+                .from('assets')
+                .update({ status: 'Disponível', responsible_id: null })
+                .eq('id', assetId)
+                .eq('status', 'Baixado')
+                .select('id');
+            if (error) throw translateError(error);
+            if (!data || data.length === 0) throw new Error('Patrimônio não encontrado ou não está desativado.');
+        },
+
+        async adminDeleteUser(profileId) {
+            if (!client) throw new Error('Supabase não configurado.');
+            if (!profileId) throw new Error('Usuário não informado.');
+            const { error } = await client.rpc('admin_delete_user', { target_user: profileId });
+            if (error) throw translateError(error);
         },
 
         async listAuditLogs(limit = 100) {

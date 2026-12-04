@@ -260,6 +260,7 @@ Critérios de aceitação:
 - [x] O administrador cadastra nome, departamento, matrícula, e-mail, senha inicial e função.
 - [x] O administrador troca a função (cliente, operador, administrador) de outra conta.
 - [x] O administrador desativa e reativa contas. Uma conta desativada não entra no sistema e não recebe bens.
+- [x] O administrador exclui contas de vez; os bens da pessoa voltam a ficar disponíveis e o histórico antigo é mantido.
 - [x] O operador não consegue cadastrar usuários nem alterar funções (bloqueado na tela e no banco).
 - [x] O administrador não consegue rebaixar nem desativar a própria conta.
 
@@ -318,7 +319,7 @@ demonstração, usados como reserva quando o banco não está configurado.
 | Banco de dados | **PostgreSQL** (no Supabase) | Tabelas, chaves, *constraints*, RLS e triggers em PL/pgSQL |
 | Autenticação | **Supabase Auth** | Login com e-mail e senha, token JWT e sessão |
 | Arquivos | **Supabase Storage** | Bucket privado `support-attachments` |
-| Testes | **Node.js** (`node:test`) | 28 testes unitários (formulários, regras, senha, filtros, manutenção) e testes de integração com o Supabase real |
+| Testes | **Node.js** (`node:test`) | 32 testes unitários (formulários, regras, senha, filtros, manutenção, desativar e excluir) e testes de integração com o Supabase real |
 | CI | **GitHub Actions** | Roda os testes a cada push |
 | Hospedagem | **Vercel** | Publicação do site estático a partir da branch `main` |
 | Ferramentas | Git, GitHub, VS Code, Figma, Supabase CLI, Mermaid, Markdown | Versionamento, edição, protótipo, migrations e diagramas da documentação |
@@ -382,6 +383,7 @@ O banco está versionado em migrations:
 | [`2026120502_rename_asset_condition_ruim.sql`](../supabase/migrations/2026120502_rename_asset_condition_ruim.sql) | Estado de conservação "Necessita manutenção" passa a se chamar "Ruim" |
 | [`2026120503_support_requests_portal.sql`](../supabase/migrations/2026120503_support_requests_portal.sql) | Status do painel de suporte (Aceita, Recusada, Concluída) e trigger que vincula o chamado ao cliente logado (`requester_id`) |
 | [`2026120504_support_ticket_details.sql`](../supabase/migrations/2026120504_support_ticket_details.sql) | Detalhes do chamado (telefone, ramal, forma de contato, patrimônio, impacto, prazo, observação, responsável), tabela `support_request_history` e triggers do histórico |
+| [`2026120601_admin_controle_total.sql`](../supabase/migrations/2026120601_admin_controle_total.sql) | Funções `admin_delete_user()` e `admin_delete_asset()` (só admin); referências a usuário excluído passam a `on delete set null`; libera contas criadas pelo admin que ficaram presas na confirmação de e-mail |
 
 Os dados de demonstração estão em [`supabase/seed.sql`](../supabase/seed.sql).
 Os scripts de verificação são [`verify.sql`](../supabase/verify.sql),
@@ -600,17 +602,18 @@ base nesse token.
 |---|---|---|---|---|
 | Produtos de estoque (`stock_items`) | ✅ | ✅ | ✅ | ✅ |
 | Movimentações de estoque | ✅ | ✅ | — (histórico imutável, RN10) | — (histórico imutável, RN10) |
-| Patrimônios (`assets`) | ✅ | ✅ | ✅ edição dos dados (modal "Editar") e status/responsável por movimentação | ✅ só para bem sem histórico; com histórico, baixa lógica (status "Baixado"), para preservar o histórico |
+| Patrimônios (`assets`) | ✅ | ✅ | ✅ edição dos dados (modal "Editar") e status/responsável por movimentação | ✅ **Desativar** (baixa, reversível com Reativar) ou **Excluir**: o operador só exclui bem sem histórico; o admin exclui qualquer bem, junto com as movimentações e manutenções dele (fica registrado em `audit_logs`) |
 | Manutenções (`asset_maintenances`) | ✅ encaminhar | ✅ tela "Manutenção" com filtros e histórico | ✅ andamento: Em espera → Em manutenção → Concluído | — (histórico preservado, RN10) |
 | Movimentações de patrimônio | ✅ | ✅ | — (RN10) | — (RN10) |
-| Usuários e perfis (`profiles`) | ✅ pelo painel (admin) | ✅ | ✅ função e status, pelo painel (admin) | Desativação (`active = false`), que bloqueia o acesso e preserva o histórico (RN10) |
+| Usuários e perfis (`profiles`) | ✅ pelo painel (admin) | ✅ | ✅ função e status, pelo painel (admin) | ✅ **Desativar** (`active = false`, reversível) ou **Excluir** (admin): apaga login e perfil, devolve os bens da pessoa e mantém o histórico antigo sem o nome |
 | Suporte (`support_requests`) | ✅ cliente logado, com telefone, patrimônio relacionado e impacto | ✅ cliente vê os próprios, com prazo, retorno da equipe e histórico; equipe vê todos, com filtro por status | ✅ equipe: status (Aceita, Recusada, Em andamento, Concluída), prazo e observação; histórico gravado pelo banco | — (histórico preservado, RN10) |
 | Contato comercial (`contact_requests`) | ✅ (público) | ✅ (equipe) | ✅ status (equipe) | — |
 
 O CRUD completo, com as quatro operações na interface e no banco, está no
-**estoque**. Em patrimônios, movimentações e usuários, a exclusão física foi
-trocada de propósito por exclusão lógica (baixa ou desativação) e histórico
-imutável, como manda a RN10: apagar um usuário apagaria quem teve cada bem.
+**estoque**, nos **patrimônios** e nos **usuários**. Para patrimônios e usuários
+há duas opções: **Desativar** (reversível, preserva tudo, recomendada pela
+RN10) e **Excluir** (definitiva, só o admin, com aviso do que será apagado).
+As movimentações continuam imutáveis.
 
 ## 18. Autenticação e controle de acesso
 
@@ -647,7 +650,7 @@ sequenceDiagram
 | Restauração da sessão | `getSessionProfile` ao abrir a página | `app.js`, `client-portal.js` |
 | Rotas protegidas | O painel só abre para `admin` e `operator`. O cliente é levado a `cliente.html`, e o admin que entra lá volta ao painel. | `app.js` (`openApp`, `loginCliente`), `client-portal.js` (`openPortal`) |
 | Cadastro | O administrador cria a conta no painel (`createUserAccount`). Um segundo cliente do Supabase, sem sessão, faz o `signUp`, para não derrubar a sessão do administrador. O trigger `handle_new_user` cria o perfil sempre como `client`. Depois, o administrador aplica a função escolhida, e a RLS só aceita essa alteração vinda de um admin. | `supabase-service.js`, `app.js` (`cadastrarUsuario`), migrations `2026120401` e `2026120402` |
-| Gestão de acesso | Tela de usuários: trocar função, resetar senha e desativar ou reativar. Só aparece para o admin, que não pode alterar a própria conta. | `app.js` (`ligarGestaoUsuarios`) |
+| Gestão de acesso | Tela de usuários: trocar função, resetar senha, desativar ou reativar e excluir. Só aparece para o admin, que não pode alterar a própria conta. | `app.js` (`ligarGestaoUsuarios`) |
 | Senha provisória | A conta é criada com senha provisória (padrão `123456`) e `must_change_password = true` | `supabase-service.js` (`createUserAccount`) |
 | Troca obrigatória no primeiro acesso | Depois do login, se `must_change_password` estiver ligado, abre a janela "Crie sua senha" e o sistema só libera após a troca (`auth.updateUser` + `clear_password_change_flag()`). Vale para o painel e para a área do cliente. | `password-change.js`, `app.js` (`garantirSenhaDefinitiva`), `client-portal.js` |
 | Reset pelo administrador | "Resetar senha" grava uma nova senha provisória com hash bcrypt direto no Supabase Auth, pela função `admin_reset_password()`, que só aceita chamadas de admin. A chave secreta nunca vai para o navegador. | migration `2026120403` |
@@ -671,7 +674,7 @@ flowchart LR
 
 | Papel | Acesso |
 |---|---|
-| `admin` | Painel completo, cadastro de usuários, troca de funções, ativação e desativação, auditoria e caixa de entrada |
+| `admin` | Painel completo, cadastro de usuários, troca de funções, ativação, desativação e exclusão (de usuários e patrimônios), auditoria e caixa de entrada |
 | `operator` | Painel operacional: patrimônio, estoque e movimentações |
 | `client` | Só a área do cliente, com os próprios bens e movimentações |
 
@@ -728,7 +731,7 @@ Erros inesperados são capturados globalmente (`error` e
 
 ## 21. Testes
 
-### 21.1 Testes automatizados (unitários): 28 testes
+### 21.1 Testes automatizados (unitários): 32 testes
 
 Usam o test runner nativo do Node.js (`node:test`) e rodam automaticamente no
 **GitHub Actions** a cada push
@@ -781,12 +784,16 @@ Usam o test runner nativo do Node.js (`node:test`) e rodam automaticamente no
 | Teste 3 | Ao concluir, bem cautelado volta para "Cautelado" com o mesmo responsável |
 | Teste 4 | Histórico preservado ao concluir e reabrir manutenção do mesmo bem |
 | Teste 5 | Impede segunda manutenção aberta e edição manual do status "Manutenção" |
+| Teste 6 | Desativar bem disponível registra a baixa; Reativar volta para "Disponível" |
+| Teste 7 | Não desativa bem cautelado nem reativa bem que já está ativo |
+| Teste 8 | Excluir usuário devolve os bens dele (com registro de devolução) |
+| Teste 9 | O admin não exclui a própria conta |
 
 ```bash
 node --test tests/forms.test.cjs tests/regras.test.cjs tests/senha.test.cjs tests/patrimonio-manutencao.test.cjs
 ```
 
-Resultado em 04/12/2026: **28 aprovados, 0 falhas.**
+Resultado em 04/12/2026: **32 aprovados, 0 falhas.**
 
 ### 21.2 Testes de integração (front-end + API + banco)
 
@@ -855,6 +862,10 @@ supabase-js → API REST → PostgreSQL. Roda no sistema online com uma conta
 | CT28 | Tela de filtros | Filtros → "Cautelados" → digitar o nome do cliente → digitar `9001` | Mostra só os bens cautelados do cliente; depois só o `PT-9001` | |
 | CT29 | Atender chamado | Admin → Suporte → Atender → status "Em andamento", prazo e observação → Salvar | Cliente vê o novo status, o prazo, o retorno e o histórico | |
 | CT30 | Menu no celular | Abrir o painel no celular → "☰ Menu" → escolher uma tela | A gaveta abre, a tela muda e a gaveta fecha | |
+| CT31 | Desativar e reativar patrimônio | Patrimônios → Desativar em um bem disponível → Reativar | Fica "Baixado" com "Baixa" no histórico; ao reativar volta para "Disponível" | |
+| CT32 | Excluir patrimônio com histórico | Admin → Patrimônios → Excluir em um bem com movimentações | Aviso com a quantidade de registros que serão apagados; após confirmar, o bem some da lista | |
+| CT33 | Excluir usuário | Admin → Usuários → Excluir em um cliente com bem cautelado | Conta apagada (não entra mais); o bem volta para "Disponível" com registro de devolução | |
+| CT34 | Cadastrar usuário com Gmail | Admin cadastra `nome@gmail.com` com senha provisória → a pessoa entra | Conta criada sem pedir confirmação por e-mail; troca de senha pedida no primeiro acesso | |
 
 Para conferir no banco depois dos testes, rode
 [`supabase/final-check.sql`](../supabase/final-check.sql) no SQL Editor.
@@ -940,7 +951,7 @@ npx supabase link --project-ref jnwjhnxvrixhybrnkumb
 npx supabase db push --remote
 ```
 
-Sem a CLI, rode as migrations **em ordem** no SQL Editor do Supabase (da `2026112801` até a `2026120504`) e finalize com `notify pgrst, 'reload schema';`.
+Sem a CLI, rode as migrations **em ordem** no SQL Editor do Supabase (da `2026112801` até a `2026120601`) e finalize com `notify pgrst, 'reload schema';`.
 
 O guia completo está em [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
 
@@ -983,7 +994,7 @@ O guia completo está em [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
 |---|---|---|
 | Situação "Devolvido" | A devolução volta o bem para **"Disponível"**, e o evento fica registrado como "Devolução" no histórico | É o que manda a RN08; um status "Devolvido" separado duplicaria "Disponível" |
 | Situação "Extraviado" | Registrado como **"Baixa"**, com o motivo na observação | Mantém um ciclo de vida simples: Disponível → Cautelado → Manutenção → Baixado |
-| Excluir usuário | **Desativar** em vez de apagar | Preserva o histórico de quem teve cada bem (RN10) |
+| Excluir usuário ou patrimônio | Duas opções: **Desativar** (padrão, reversível) e **Excluir** (só admin) | Desativar preserva o histórico (RN10); excluir dá autonomia ao admin para remover cadastros de teste ou feitos por engano |
 | Back-end | **Supabase (BaaS)** no lugar de servidor próprio (Flask/SQLite da versão anterior) | Banco gerenciado, API REST, autenticação e RLS prontos e seguros |
 
 **Evolução futura (fora do escopo da N2):**
