@@ -1,4 +1,4 @@
-﻿# StockFlow · INFOTEC
+# StockFlow · INFOTEC
 
 > Sistema web de controle de patrimônio, estoque e movimentações, desenvolvido
 > pela **Software House iPhone-7** no projeto INFOTEC.
