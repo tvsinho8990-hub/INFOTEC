@@ -1520,47 +1520,86 @@ body.client-route #client-login{
 .user-profile{display:flex;align-items:center;gap:12px}
 a.back-button{text-decoration:none;display:inline-block}
 .alert.js-alert{margin:0 0 20px}
-/* ===== Navegação em telas pequenas: o menu lateral vira uma barra rolável ===== */
+/* ===== Navegação em telas pequenas: o menu lateral vira uma gaveta (botão ☰ Menu) ===== */
+.mobile-toggle-btn{
+    display:none;
+    align-items:center;
+    gap:6px;
+    padding:9px 13px;
+    border:1px solid var(--border);
+    border-radius:7px;
+    background:#fff;
+    color:var(--navy);
+    font:inherit;
+    font-size:13px;
+    font-weight:700;
+    cursor:pointer;
+}
+.mobile-toggle-btn:focus-visible{
+    outline:3px solid rgba(23,105,224,.35);
+    outline-offset:2px;
+}
+.sf-sidebar-overlay{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(16,35,63,.45);
+    z-index:1000;
+}
 @media(max-width:650px){
-    .app-layout,
-    .client-layout{
-        flex-direction:column;
-    }
     .sidebar,
     .client-sidebar{
-        display:flex;
-        position:static;
-        width:100%;
-        flex-direction:row;
-        align-items:center;
-        gap:6px;
-        padding:10px 12px;
-        overflow-x:auto;
-        border-right:0;
-        border-bottom:1px solid var(--border);
-        box-shadow:none;
+        display:block;
+        position:fixed;
+        top:0;
+        left:0;
+        bottom:0;
+        width:260px;
+        max-width:82vw;
+        overflow-y:auto;
+        transform:translateX(-100%);
+        transition:transform .25s ease;
+        z-index:1001;
     }
-    .sidebar .logo,
-    .client-sidebar .logo,
-    .sidebar .menu-label{
+    .sidebar.mobile-open,
+    .client-sidebar.mobile-open{
+        transform:translateX(0);
+        box-shadow:0 0 40px rgba(16,35,63,.25);
+    }
+    .sf-sidebar-overlay.active{
+        display:block;
+    }
+    .mobile-toggle-btn{
+        display:inline-flex;
+    }
+    .app-top,
+    .client-top{
+        height:auto;
+        min-height:64px;
+        flex-wrap:wrap;
+        gap:10px;
+        padding:10px 15px;
+    }
+    .user-profile,
+    .client-top-actions{
+        flex-wrap:wrap;
+        gap:8px;
+        margin-left:auto;
+    }
+    #adminNome,
+    .client-top-user,
+    .client-top-title{
         display:none;
     }
-    .menu-button,
-    .client-menu{
-        width:auto;
-        flex:0 0 auto;
-        margin:0;
-        white-space:nowrap;
-        border:1px solid var(--border);
-        text-align:center;
+    .main,
+    .client-main{
+        min-width:0;
     }
-    .menu-button.active,
-    .client-menu.active{
-        border-color:var(--blue);
-    }
-    .client-sidebar > div:not(.logo){
-        flex:0 0 auto;
-        white-space:nowrap;
+}
+@media(prefers-reduced-motion:reduce){
+    .sidebar,
+    .client-sidebar{
+        transition:none;
     }
 }
 
@@ -2224,4 +2263,9 @@ a.back-button{text-decoration:none;display:inline-block}
     .filter-grid{
         grid-template-columns:1fr;
     }
+}
+
+#filtroTabela td:first-child,
+#supportAdminTable td:first-child{
+    white-space:nowrap;
 }
