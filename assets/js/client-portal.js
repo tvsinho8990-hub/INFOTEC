@@ -174,6 +174,17 @@
             return false;
         }
 
+        // Senha provisória (criada ou resetada pelo administrador): exige a troca antes de abrir o portal.
+        if (session.profile.must_change_password && window.StockFlowPassword) {
+            const trocou = await window.StockFlowPassword.exigirTrocaDeSenha({ nome: session.profile.name, service });
+            if (!trocou) {
+                await service.signOut();
+                loginForm.reset();
+                showLoginMessage('Você saiu sem trocar a senha. Entre novamente quando quiser continuar.');
+                return false;
+            }
+        }
+
         state.profile = session.profile;
         byId('client-name').textContent = session.profile.name;
         byId('client-welcome-name').textContent = session.profile.name;

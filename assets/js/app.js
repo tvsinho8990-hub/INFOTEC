@@ -531,6 +531,7 @@
         return `
             <label class="sr-only" for="funcao-${esc(u.id)}" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Função de ${esc(u.nome)}</label>
             <select id="funcao-${esc(u.id)}" data-user-role="${esc(u.id)}" style="padding:6px 8px;border:1px solid #d6dde8;border-radius:6px">${opcoes}</select>
+            <button type="button" class="action-button" data-user-reset="${esc(u.id)}">Resetar senha</button>
             <button type="button" class="action-button" data-user-toggle="${esc(u.id)}" data-user-active="${ativo ? '1' : '0'}">${ativo ? 'Desativar' : 'Reativar'}</button>`;
     }
 
@@ -826,6 +827,22 @@
         return null;
     }
 
+    // Conta com senha provisória (criada ou resetada pelo admin): exige a troca
+    // antes de liberar o sistema. Se a pessoa escolher sair, encerra a sessão.
+    async function garantirSenhaDefinitiva(session) {
+        if (!session || !session.profile || !session.profile.must_change_password) return true;
+        if (!window.StockFlowPassword) return true;
+        const trocou = await window.StockFlowPassword.exigirTrocaDeSenha({
+            nome: session.profile.name,
+            service: window.STOCKFLOW_SERVICE
+        });
+        if (trocou) return true;
+        try { await window.STOCKFLOW_SERVICE.signOut(); } catch (error) { console.error(error); }
+        currentUser = null;
+        gravarSessao(null);
+        return false;
+    }
+
     async function loginCliente(event) {
         event.preventDefault();
         const usuario = document.getElementById('loginUsuario').value;
@@ -838,6 +855,10 @@
                 const role = session.profile.role;
                 if (!['admin', 'operator'].includes(role)) {
                     window.location.assign('cliente.html');
+                    return;
+                }
+                if (!(await garantirSenhaDefinitiva(session))) {
+                    openClientLogin();
                     return;
                 }
                 currentUser = {
@@ -986,9 +1007,10 @@
             const botao = event.target.querySelector('button[type="submit"]');
             if (botao) botao.disabled = true;
             try {
+                const emailNovo = val('emailUsuario').trim().toLowerCase();
                 const conta = await window.STOCKFLOW_SERVICE.createUserAccount({
                     name: resultado.nome,
-                    email: val('emailUsuario').trim().toLowerCase(),
+                    email: emailNovo,
                     password: val('senhaUsuario'),
                     role: val('funcaoUsuario') || 'client',
                     registration: val('matriculaUsuario').trim(),
@@ -998,8 +1020,8 @@
                 event.target.reset();
                 replaceWith('usuarios');
                 showAlert('usuarios', conta.emailConfirmationRequired
-                    ? `Usuário ${resultado.nome} cadastrado. Ele precisa confirmar o e-mail antes do primeiro acesso.`
-                    : `Usuário ${resultado.nome} cadastrado e pronto para entrar.`);
+                    ? `Usuário ${resultado.nome} cadastrado. Confirme o e-mail ${emailNovo} antes do primeiro acesso; a troca da senha provisória será pedida no login.`
+                    : `Usuário ${resultado.nome} cadastrado. Acesso: ${emailNovo} com a senha provisória; a troca será pedida no primeiro login.`);
             } catch (error) {
                 await sincronizarPatrimoniosSupabase();
                 showAlert('cadastro-usuario', error.message || 'Não foi possível cadastrar o usuário.', true);
@@ -1394,6 +1416,32 @@
             }
         });
 
+        // Reset de senha: grava uma senha provisória e a pessoa troca no próximo login.
+        tabela.addEventListener('click', async (event) => {
+            const botao = event.target.closest('[data-user-reset]');
+            if (!botao || !isAdministrador() || !servico()) return;
+            const usuario = appState.usuarios.find((u) => u.id === botao.dataset.userReset);
+            if (!usuario) return;
+            const provisoria = window.prompt(
+                `Nova senha provisória para ${usuario.nome} (mínimo de 6 caracteres).\nNo próximo acesso, ${usuario.nome} será obrigado(a) a criar uma senha própria.`,
+                '123456'
+            );
+            if (provisoria === null) return;
+            if (provisoria.length < 6) {
+                showAlert('usuarios', 'A senha provisória deve ter pelo menos 6 caracteres.', true);
+                return;
+            }
+            botao.disabled = true;
+            try {
+                await servico().adminResetPassword(usuario.id, provisoria);
+                showAlert('usuarios', `Senha de ${usuario.nome} resetada. Informe a senha provisória; a troca será pedida no próximo acesso.`);
+            } catch (error) {
+                showAlert('usuarios', error.message || 'Não foi possível resetar a senha.', true);
+            } finally {
+                botao.disabled = false;
+            }
+        });
+
         tabela.addEventListener('click', async (event) => {
             const botao = event.target.closest('[data-user-toggle]');
             if (!botao || !isAdministrador() || !servico()) return;
@@ -1476,12 +1524,13 @@
 
         if (window.STOCKFLOW_SERVICE && window.STOCKFLOW_SERVICE.configured) {
             gravarSessao(null);
-            window.STOCKFLOW_SERVICE.getSessionProfile().then((session) => {
+            window.STOCKFLOW_SERVICE.getSessionProfile().then(async (session) => {
                 if (!session) return;
                 if (!['admin', 'operator'].includes(session.profile.role)) {
                     window.location.replace('cliente.html');
                     return;
                 }
+                if (!(await garantirSenhaDefinitiva(session))) return;
                 currentUser = {
                     tipo: 'admin',
                     papel: session.profile.role,

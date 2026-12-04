@@ -1106,17 +1106,22 @@
 
                 <div class="field">
 
-                    <label for="senhaUsuario">Senha inicial</label>
+                    <label for="senhaUsuario">Senha provisória</label>
 
                     <input
                         id="senhaUsuario"
-                        type="password"
+                        type="text"
                         minlength="6"
                         maxlength="72"
-                        autocomplete="new-password"
-                        placeholder="Mínimo de 6 caracteres"
+                        autocomplete="off"
+                        value="123456"
+                        aria-describedby="senhaUsuarioAjuda"
                         required
                     >
+
+                    <small id="senhaUsuarioAjuda" style="display:block;margin-top:6px;color:#68778d">
+                        A pessoa entra com esta senha e é obrigada a criar uma senha própria no primeiro acesso.
+                    </small>
 
                 </div>
 
@@ -2034,6 +2039,7 @@
 <script src="../assets/js/supabase-config.js"></script>
 <script src="../assets/js/supabase-client.js"></script>
 <script src="../assets/js/supabase-service.js"></script>
+<script src="../assets/js/password-change.js"></script>
 <script src="../assets/js/data.js"></script>
 <script src="../assets/js/app.js"></script>
 

@@ -148,6 +148,7 @@ escolas e instituições, almoxarifados e departamentos administrativos.
 | PB16 | Testes de usabilidade | Crítica | ✅ Roteiro, métricas e questionário SUS (seção 21.3) |
 | PB18 | Pesquisar patrimônios | Média | ✅ Concluído |
 | PB19 | Gestão de usuários e permissões | Alta | ✅ Concluído |
+| PB20 | Senha provisória, troca no primeiro acesso e reset pelo admin | Crítica | ✅ Concluído |
 | PB17 | Publicar online | Alta | ✅ Concluído (Vercel) |
 
 ## 6. Sprint Backlog e evolução
@@ -262,6 +263,19 @@ Critérios de aceitação:
 - [x] O operador não consegue cadastrar usuários nem alterar funções (bloqueado na tela e no banco).
 - [x] O administrador não consegue rebaixar nem desativar a própria conta.
 
+**HU06 · Senha provisória e troca no primeiro acesso**
+> Como administrador, quero criar a conta com uma senha provisória e resetá-la
+> quando a pessoa esquecer, e como usuário, quero criar minha própria senha no
+> primeiro acesso, para que só eu conheça a minha senha.
+
+Critérios de aceitação:
+- [x] A conta nova é criada com a senha provisória (padrão `123456`).
+- [x] No primeiro login com a senha provisória, abre a janela "Crie sua senha", e o sistema só é liberado depois da troca.
+- [x] A nova senha precisa ter 6 caracteres ou mais, ser confirmada e ser diferente de `123456`.
+- [x] Quem clica em "Sair" na janela tem a sessão encerrada.
+- [x] O administrador usa "Resetar senha" para definir uma nova senha provisória, e a troca volta a ser exigida no próximo acesso.
+- [x] Só o administrador consegue resetar senhas (verificado no banco).
+
 ## 11. Protótipo e telas
 
 O protótipo foi feito no **Figma**:
@@ -363,6 +377,7 @@ O banco está versionado em migrations:
 | [`2026120202_client_portal_read.sql`](../supabase/migrations/2026120202_client_portal_read.sql) | Regras da área do cliente |
 | [`2026120401_handle_new_user.sql`](../supabase/migrations/2026120401_handle_new_user.sql) | Criação automática de perfil no cadastro |
 | [`2026120402_admin_manages_profiles.sql`](../supabase/migrations/2026120402_admin_manages_profiles.sql) | Função `is_admin()`: só o administrador altera perfis e funções; auditoria gravada apenas pelo trigger |
+| [`2026120403_password_change.sql`](../supabase/migrations/2026120403_password_change.sql) | Coluna `must_change_password`, função `clear_password_change_flag()` (o próprio usuário) e `admin_reset_password()` (só o admin, com hash bcrypt) |
 
 Os dados de demonstração estão em [`supabase/seed.sql`](../supabase/seed.sql).
 Os scripts de verificação são [`verify.sql`](../supabase/verify.sql),
@@ -391,6 +406,7 @@ erDiagram
         app_role role "admin | operator | client"
         uuid department_id FK
         boolean active
+        boolean must_change_password "senha provisória"
     }
     DEPARTMENTS {
         uuid id PK
@@ -520,6 +536,8 @@ chamada passa por [`assets/js/supabase-service.js`](../assets/js/supabase-servic
 | `createStockMovement` | `POST /rest/v1/stock_movements` |
 | `listProfiles` / `updateProfile` | `GET` / `PATCH /rest/v1/profiles` |
 | `createUserAccount` | `POST /auth/v1/signup` + `PATCH /rest/v1/profiles` |
+| `changeOwnPassword` | `PUT /auth/v1/user` + `POST /rest/v1/rpc/clear_password_change_flag` |
+| `adminResetPassword` | `POST /rest/v1/rpc/admin_reset_password` |
 | `listAuditLogs` | `GET /rest/v1/audit_logs` |
 | `createSupportRequest` / `createContactRequest` | `POST /rest/v1/support_requests` / `contact_requests` |
 | `uploadSupportAttachment` | `POST /storage/v1/object/support-attachments/...` |
@@ -579,10 +597,27 @@ sequenceDiagram
 | Restauração da sessão | `getSessionProfile` ao abrir a página | `app.js`, `client-portal.js` |
 | Rotas protegidas | O painel só abre para `admin` e `operator`. O cliente é levado a `cliente.html`, e o admin que entra lá volta ao painel. | `app.js` (`openApp`, `loginCliente`), `client-portal.js` (`openPortal`) |
 | Cadastro | O administrador cria a conta no painel (`createUserAccount`). Um segundo cliente do Supabase, sem sessão, faz o `signUp`, para não derrubar a sessão do administrador. O trigger `handle_new_user` cria o perfil sempre como `client`. Depois, o administrador aplica a função escolhida, e a RLS só aceita essa alteração vinda de um admin. | `supabase-service.js`, `app.js` (`cadastrarUsuario`), migrations `2026120401` e `2026120402` |
-| Gestão de acesso | Tela de usuários: trocar função e desativar ou reativar. Só aparece para o admin, que não pode alterar a própria conta. | `app.js` (`ligarGestaoUsuarios`) |
+| Gestão de acesso | Tela de usuários: trocar função, resetar senha e desativar ou reativar. Só aparece para o admin, que não pode alterar a própria conta. | `app.js` (`ligarGestaoUsuarios`) |
+| Senha provisória | A conta é criada com senha provisória (padrão `123456`) e `must_change_password = true` | `supabase-service.js` (`createUserAccount`) |
+| Troca obrigatória no primeiro acesso | Depois do login, se `must_change_password` estiver ligado, abre a janela "Crie sua senha" e o sistema só libera após a troca (`auth.updateUser` + `clear_password_change_flag()`). Vale para o painel e para a área do cliente. | `password-change.js`, `app.js` (`garantirSenhaDefinitiva`), `client-portal.js` |
+| Reset pelo administrador | "Resetar senha" grava uma nova senha provisória com hash bcrypt direto no Supabase Auth, pela função `admin_reset_password()`, que só aceita chamadas de admin. A chave secreta nunca vai para o navegador. | migration `2026120403` |
 | Autorização real | RLS no PostgreSQL com `auth.uid()` e as funções `is_staff()` e `is_admin()` | migrations |
 
-### 18.3 Perfis de acesso
+### 18.3 Ciclo de vida da senha
+
+```mermaid
+flowchart LR
+    A[Admin cria a conta<br/>senha provisória 123456] --> B[Pessoa faz login<br/>com a senha provisória]
+    B --> C{must_change_password?}
+    C -- sim --> D[Janela Crie sua senha]
+    D -- salva --> E[Senha pessoal<br/>sistema liberado]
+    D -- Sair --> F[Sessão encerrada]
+    C -- não --> E
+    E -. esqueceu a senha .-> G[Admin: Resetar senha<br/>nova senha provisória]
+    G --> B
+```
+
+### 18.4 Perfis de acesso
 
 | Papel | Acesso |
 |---|---|
@@ -634,6 +669,7 @@ Erros inesperados são capturados globalmente (`error` e
 - **O papel nunca vem do cliente:** todo cadastro nasce como `client`.
 - **Só o administrador altera perfis e funções** (`is_admin()`). O operador não consegue se promover. Ao bloquear uma alteração, a RLS não altera nenhuma linha, e o sistema avisa "Você não tem permissão".
 - **A auditoria não pode ser forjada:** só o trigger grava em `audit_logs`, e a API só permite leitura.
+- **Senhas:** quem conhece a senha definitiva é só o próprio usuário. A senha provisória é obrigatoriamente trocada no primeiro acesso, e o reset grava hash bcrypt pelo banco, sem chave secreta no navegador.
 - **Contas desativadas** (`active = false`) são desconectadas no login.
 - **Anexos de suporte** ficam num bucket **privado**, com limite de 10 MB e só JPG, PNG, PDF ou DOC/DOCX. Só a equipe consegue ler.
 - **Auditoria automática** de alterações em `audit_logs`.
@@ -642,7 +678,7 @@ Erros inesperados são capturados globalmente (`error` e
 
 ## 21. Testes
 
-### 21.1 Testes automatizados (unitários): 13 testes
+### 21.1 Testes automatizados (unitários): 18 testes
 
 Usam o test runner nativo do Node.js (`node:test`) e rodam automaticamente no
 **GitHub Actions** a cada push
@@ -671,11 +707,21 @@ Usam o test runner nativo do Node.js (`node:test`) e rodam automaticamente no
 | Saída maior que o saldo é recusada | RN11 |
 | Só é possível cautelar patrimônio disponível | RN05 |
 
+[`tests/senha.test.cjs`](../tests/senha.test.cjs), troca de senha obrigatória:
+
+| Teste | O que verifica |
+|---|---|
+| Menos de 6 caracteres | Recusada |
+| `123456` como senha definitiva | Recusada ("muito fácil") |
+| Confirmação diferente | Recusada |
+| Mais de 72 caracteres | Recusada |
+| Senha válida e confirmada | Aceita |
+
 ```bash
-node --test tests/forms.test.cjs tests/regras.test.cjs
+node --test tests/forms.test.cjs tests/regras.test.cjs tests/senha.test.cjs
 ```
 
-Resultado em 04/12/2026: **13 aprovados, 0 falhas.**
+Resultado em 04/12/2026: **18 aprovados, 0 falhas.**
 
 ### 21.2 Testes de integração (front-end + API + banco)
 
@@ -736,6 +782,10 @@ supabase-js → API REST → PostgreSQL. Roda no sistema online com uma conta
 | CT20 | Trocar função | Admin muda um usuário de Cliente para Operador | Função atualizada; no próximo login, o usuário entra no painel | |
 | CT21 | Desativar usuário | Admin desativa uma conta → a conta tenta entrar | Login recusado: "Esta conta está desativada." | |
 | CT22 | Operador sem permissão | Operador tenta cadastrar usuário | "Somente o administrador pode cadastrar usuários." | |
+| CT23 | Primeiro acesso | Conta nova entra com `123456` | Abre "Crie sua senha"; o sistema só libera depois da troca | |
+| CT24 | Nova senha fraca | Tentar salvar `123456` como nova senha | "Essa senha é muito fácil" | |
+| CT25 | Login com a senha nova | Sair → entrar com a senha pessoal | Entra direto, sem pedir troca | |
+| CT26 | Reset pelo admin | Admin → Resetar senha → a pessoa entra com a provisória | A troca de senha é pedida de novo | |
 
 Para conferir no banco depois dos testes, rode
 [`supabase/final-check.sql`](../supabase/final-check.sql) no SQL Editor.
@@ -866,7 +916,7 @@ O guia completo está em [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
 
 | Item | Como seria feito |
 |---|---|
-| Recuperação de senha pelo próprio usuário | `resetPasswordForEmail` do Supabase Auth |
+| Recuperação de senha por e-mail, sem o administrador | `resetPasswordForEmail` do Supabase Auth (hoje o reset é feito pelo administrador) |
 | Situação "Extraviado" própria | Novo valor no enum `asset_status` e ação no trigger |
 | Relatórios de inventário em PDF/planilha | Exportação a partir das telas de patrimônio e estoque |
 

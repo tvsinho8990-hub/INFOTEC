@@ -16,9 +16,10 @@
     // ausência de linha em public.profiles vire uma mensagem clara, e não o
     // erro técnico do PostgREST ("Cannot coerce the result to a single JSON object").
     async function loadOwnProfile(userId) {
+        // select('*') também traz must_change_password (troca de senha obrigatória).
         const { data: profile, error } = await client
             .from('profiles')
-            .select('id,name,role,active')
+            .select('*')
             .eq('id', userId)
             .maybeSingle();
         if (error) {
@@ -57,6 +58,12 @@
             message = 'Já existe uma conta com este e-mail.';
         } else if (code === 'weak_password' || text.includes('password should be')) {
             message = 'A senha é fraca. Use pelo menos 6 caracteres, misturando letras e números.';
+        } else if (code === 'same_password' || text.includes('should be different')) {
+            message = 'A nova senha precisa ser diferente da senha atual.';
+        } else if (code === 'reauthentication_needed' || text.includes('reauthentication')) {
+            message = 'Por segurança, saia e entre novamente antes de trocar a senha.';
+        } else if (code === 'PGRST202' || text.includes('could not find the function')) {
+            message = 'A troca de senha ainda não foi ativada no banco. Peça ao administrador para aplicar a atualização do banco de dados.';
         } else if (code === 'signup_disabled' || text.includes('signups not allowed')) {
             message = 'O cadastro de novas contas está desativado no Supabase (Authentication → Sign In / Providers).';
         } else if (code === 'email_address_invalid' || text.includes('invalid format') || text.includes('email address') && text.includes('invalid')) {
@@ -198,7 +205,8 @@
                 }
             }
 
-            const changes = { name, role, active: true };
+            // A senha criada pelo administrador é provisória: a pessoa troca no primeiro acesso.
+            const changes = { name, role, active: true, must_change_password: true };
             if (registration) changes.registration = registration;
             if (departmentId) changes.department_id = departmentId;
             await service.updateProfile(data.user.id, changes);
@@ -423,6 +431,7 @@
             if (changes.active !== undefined) payload.active = changes.active;
             if (changes.role !== undefined) payload.role = changes.role;
             if (changes.department_id !== undefined) payload.department_id = changes.department_id;
+            if (changes.must_change_password !== undefined) payload.must_change_password = changes.must_change_password;
 
             const { data, error } = await client
                 .from('profiles')
@@ -434,6 +443,25 @@
             if (!data || data.length === 0) {
                 throw new Error('Você não tem permissão para alterar este usuário.');
             }
+        },
+
+        // Troca de senha feita pelo próprio usuário (primeiro acesso ou depois de um reset).
+        async changeOwnPassword(newPassword) {
+            if (!client) throw new Error('Supabase não configurado.');
+            const { error } = await client.auth.updateUser({ password: newPassword });
+            if (error) throw error;
+            const { error: flagError } = await client.rpc('clear_password_change_flag');
+            if (flagError) throw flagError;
+        },
+
+        // Reset pelo administrador: grava uma senha provisória e exige nova troca.
+        async adminResetPassword(profileId, temporaryPassword) {
+            if (!client) throw new Error('Supabase não configurado.');
+            const { error } = await client.rpc('admin_reset_password', {
+                target_user: profileId,
+                new_password: temporaryPassword
+            });
+            if (error) throw error;
         },
 
         async listAuditLogs(limit = 100) {

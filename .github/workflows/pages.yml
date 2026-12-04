@@ -33,7 +33,7 @@ jobs:
           node-version: 20
 
       - name: Unit tests (forms and business rules)
-        run: node --test tests/forms.test.cjs tests/regras.test.cjs
+        run: node --test tests/forms.test.cjs tests/regras.test.cjs tests/senha.test.cjs
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

@@ -154,6 +154,7 @@ INFOTEC/
 │       ├── supabase-service.js   # todas as chamadas ao banco
 │       ├── app.js                # painel administrativo
 │       ├── client-portal.js      # área do cliente
+│       ├── password-change.js    # troca de senha obrigatória no primeiro acesso
 │       ├── support.js            # formulário de suporte
 │       └── infotec-contact.js    # formulário de contato comercial
 ├── docs/                         # documentação e guia do Supabase
@@ -164,6 +165,7 @@ INFOTEC/
 ├── tests/
 │   ├── forms.test.cjs            # testes unitários dos formulários
 │   ├── regras.test.cjs           # testes unitários das regras de negócio
+│   ├── senha.test.cjs            # testes unitários da troca de senha
 │   └── integration/              # testes de integração com o Supabase real
 └── index.html                    # redireciona para o site institucional
 ```
@@ -184,8 +186,8 @@ INFOTEC/
 ### Testes
 
 ```bash
-# Unitários (13 testes, rodam também no GitHub Actions)
-node --test tests/forms.test.cjs tests/regras.test.cjs
+# Unitários (18 testes, rodam também no GitHub Actions)
+node --test tests/forms.test.cjs tests/regras.test.cjs tests/senha.test.cjs
 
 # Integração com o Supabase real (contas de teste nas variáveis de ambiente)
 node --test tests/integration/supabase.integration.test.cjs
