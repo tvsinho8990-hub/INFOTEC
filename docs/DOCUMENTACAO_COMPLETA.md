@@ -1,0 +1,797 @@
+# Documentação Completa · INFOTEC / StockFlow
+
+> Documento único do projeto, com a **N1** (fundação e MVP visual) e a **N2**
+> (produto funcional com banco de dados, autenticação, testes e deploy).
+
+| | |
+|---|---|
+| **Software House** | iPhone-7 |
+| **Empresa (marca institucional)** | INFOTEC — Soluções Tecnológicas |
+| **Produto** | StockFlow — Sistema de Controle de Estoque e Bens Patrimoniais |
+| **Disciplina** | INFOTEC |
+| **Repositório** | https://github.com/tvsinho8990-hub/INFOTEC |
+| **Sistema online** | https://infotec-delta.vercel.app |
+| **Protótipo (Figma)** | [StockFlow web interface](https://www.figma.com/make/IZcm6AmFR2OD0CvWAif1tA/StockFlow-web-interface-design?p=f&fullscreen=1) |
+
+## Sumário
+
+**Parte 1 · N1: Fundação e MVP visual**
+
+1. [Identidade da Software House](#1-identidade-da-software-house)
+2. [Equipe, funções e comunicação](#2-equipe-funções-e-comunicação)
+3. [Problema, solução e público-alvo](#3-problema-solução-e-público-alvo)
+4. [Metodologia ágil: Scrum e Kanban](#4-metodologia-ágil-scrum-e-kanban)
+5. [Product Backlog](#5-product-backlog)
+6. [Sprint Backlog e evolução](#6-sprint-backlog-e-evolução)
+7. [Requisitos funcionais](#7-requisitos-funcionais)
+8. [Requisitos não funcionais](#8-requisitos-não-funcionais)
+9. [Regras de negócio](#9-regras-de-negócio)
+10. [Histórias de usuário e critérios de aceitação](#10-histórias-de-usuário-e-critérios-de-aceitação)
+11. [Protótipo e telas](#11-protótipo-e-telas)
+12. [Arquitetura inicial (N1)](#12-arquitetura-inicial-n1)
+
+**Parte 2 · N2: Produto funcional**
+
+13. [Stack tecnológica](#13-stack-tecnológica)
+14. [Arquitetura final (N2)](#14-arquitetura-final-n2)
+15. [Modelagem do banco de dados](#15-modelagem-do-banco-de-dados)
+16. [API REST](#16-api-rest)
+17. [CRUD por entidade](#17-crud-por-entidade)
+18. [Autenticação e controle de acesso](#18-autenticação-e-controle-de-acesso)
+19. [Validações e tratamento de erros](#19-validações-e-tratamento-de-erros)
+20. [Segurança](#20-segurança)
+21. [Testes](#21-testes)
+22. [Deploy e execução](#22-deploy-e-execução)
+23. [Rastreabilidade dos requisitos](#23-rastreabilidade-dos-requisitos)
+24. [Limitações conhecidas e próximos passos](#24-limitações-conhecidas-e-próximos-passos)
+
+---
+
+# PARTE 1 · N1: FUNDAÇÃO E MVP VISUAL
+
+## 1. Identidade da Software House
+
+| Item | Definição |
+|---|---|
+| **Software House** | iPhone-7 |
+| **Marca institucional** | INFOTEC — Soluções Tecnológicas |
+| **Produto** | StockFlow Tecnologia |
+| **Slogan** | Controle inteligente para decisões melhores. |
+| **Área de atuação** | Desenvolvimento e implantação de sistemas de gestão e controle de estoques e bens patrimoniais: organização, registro, rastreamento e gerenciamento de ativos. |
+| **Missão** | Oferecer soluções tecnológicas simples, seguras e eficientes para melhorar o controle de estoques e bens patrimoniais. |
+| **Visão** | Ser reconhecida pela qualidade e confiabilidade de seus sistemas de controle de ativos. |
+| **Valores** | Organização e eficiência · Segurança das informações · Transparência · Inovação · Responsabilidade · Qualidade no atendimento. |
+
+**Identidade visual:** tema escuro com destaque em azul, tipografia sem serifa e
+logotipo unificado em todas as páginas. Os estilos estão em
+[`assets/css/theme.css`](../assets/css/theme.css) e
+[`assets/css/stockflow-theme.css`](../assets/css/stockflow-theme.css).
+
+## 2. Equipe, funções e comunicação
+
+| # | Integrante | Função no projeto |
+|---|---|---|
+| 01 | Guto Medeiros | Front-end e Back-end · Administrador do sistema |
+| 02 | Yasmin Galvão | Front-end |
+| 03 | Thiago Vieira | Back-end · Administrador do sistema · Banco de dados, autenticação e testes |
+| 04 | Macsuel Silveira | Líder do projeto · Front-end |
+
+**Papéis ágeis:**
+
+| Papel | Responsabilidade |
+|---|---|
+| Product Owner | Define e prioriza o Product Backlog. |
+| Scrum Master | Conduz as cerimônias e remove impedimentos. |
+| Analista de requisitos | Levanta e documenta RF, RNF, RN e histórias. |
+| Desenvolvedores | Implementam telas, regras e integração com o banco. |
+| Designer | Protótipo no Figma e experiência do usuário. |
+| Testador | Executa testes automatizados, de integração e de usabilidade. |
+
+**Estratégia de comunicação:**
+
+| Canal | Uso |
+|---|---|
+| Grupo de mensagens da equipe | Avisos rápidos, dúvidas e combinados do dia a dia. |
+| Reuniões de sprint | Planejamento, revisão e retrospectiva. |
+| GitHub (commits, branches e pull requests) | Registro técnico de tudo o que foi desenvolvido. Branch `dev` para desenvolvimento e `main` para produção. |
+| Quadro Kanban | Acompanhamento das tarefas (seção 4). |
+
+## 3. Problema, solução e público-alvo
+
+**Problema.** Muitas organizações usam planilhas, cadernos ou controles
+separados para registrar produtos e bens. Isso dificulta saber a quantidade
+disponível, onde estão os bens e quem é o responsável por cada um, o que causa
+perdas, extravios, erros de registro e inventários demorados.
+
+**Solução.** O StockFlow centraliza essas informações numa aplicação web que
+permite:
+
+- cadastrar produtos e bens patrimoniais;
+- registrar entradas e saídas de estoque;
+- cautelar, transferir e devolver bens, enviá-los para manutenção ou dar baixa;
+- consultar os bens que estão no nome de cada usuário;
+- acompanhar o histórico de movimentações;
+- identificar produtos com estoque baixo;
+- oferecer ao cliente uma área própria para consultar os seus bens.
+
+**Público-alvo:** empresas de pequeno, médio e grande porte, órgãos públicos,
+escolas e instituições, almoxarifados e departamentos administrativos.
+
+## 4. Metodologia ágil: Scrum e Kanban
+
+- **Scrum** organiza o trabalho em sprints e define as prioridades a partir do
+  Product Backlog.
+- **Kanban** mostra o andamento das tarefas nas colunas:
+  **Backlog → A fazer → Em desenvolvimento → Em testes → Concluído**.
+- **Git flow simplificado:** cada entrega é feita na branch `dev`. Depois de
+  revisada, entra na `main` por pull request e é publicada na Vercel.
+
+## 5. Product Backlog
+
+| Código | Funcionalidade | Prioridade | Situação |
+|---|---|---|---|
+| PB01 | Criar identidade da Software House | Alta | ✅ Concluído |
+| PB02 | Criar protótipo do sistema | Alta | ✅ Concluído |
+| PB03 | Cadastrar usuários | Alta | ⚠️ Parcial: contas criadas no Supabase Auth e listadas no painel |
+| PB04 | Cadastrar produtos e bens | Alta | ✅ Concluído |
+| PB05 | Registrar entradas e saídas | Alta | ✅ Concluído |
+| PB06 | Cautelar bem para usuário | Alta | ✅ Concluído |
+| PB07 | Registrar devolução de bem | Alta | ✅ Concluído |
+| PB08 | Consultar bens por usuário | Alta | ✅ Concluído (painel e área do cliente) |
+| PB09 | Exibir estoque baixo | Média | ✅ Concluído |
+| PB10 | Consultar histórico de movimentações | Média | ✅ Concluído |
+| PB11 | Criar dashboard | Média | ✅ Concluído |
+| PB12 | Realizar testes e documentar | Alta | ✅ Concluído (seções 21 e 22) |
+| PB13 | Modelar banco de dados | Alta | ✅ Concluído (seção 15) |
+| PB14 | Desenvolver autenticação | Crítica | ✅ Concluído (seção 18) |
+| PB15 | Testes de integração | Crítica | ✅ Roteiro documentado (seção 21.2) |
+| PB16 | Testes de usabilidade | Crítica | ✅ Roteiro documentado (seção 21.3) |
+| PB17 | Publicar online | Alta | ✅ Concluído (Vercel) |
+
+## 6. Sprint Backlog e evolução
+
+O histórico do Git comprova cada etapa.
+
+| Sprint | Período | Objetivo | Entregas |
+|---|---|---|---|
+| **Sprint 1 · Planejamento** | set/2026 (02 a 18) | Fundação | Identidade, problema, público-alvo, requisitos, protótipo no Figma, criação do repositório. |
+| **Sprint 2 · MVP visual (N1)** | set/2026 (25) | Aplicação navegável | Código estrutural do StockFlow, páginas INFOTEC, contato, suporte, documentação institucional, portal do cliente com dados simulados (LocalStorage). |
+| **Sprint 3 · Módulos** | nov/2026 (27) | Funcionalidades | Gestão de produtos, entradas e saídas, alertas de estoque mínimo, histórico, indicadores no dashboard, validação, acessibilidade e responsividade. |
+| **Sprint 4 · Produto funcional (N2)** | 30/nov a 04/dez/2026 | Banco, autenticação e deploy | Integração com Supabase (PostgreSQL, Auth, Storage), RLS, triggers, caixa de entrada comercial, perfil automático no cadastro, erros em português, deploy na Vercel. |
+
+## 7. Requisitos funcionais
+
+| Código | Requisito |
+|---|---|
+| RF01 | O sistema deverá permitir cadastrar usuários. |
+| RF02 | O sistema deverá permitir cadastrar produtos e bens patrimoniais. |
+| RF03 | O sistema deverá permitir registrar entradas e saídas de produtos. |
+| RF04 | O sistema deverá permitir cautelar um bem para um usuário cadastrado. |
+| RF05 | O sistema deverá registrar a data e o responsável pela cautela. |
+| RF06 | O sistema deverá permitir registrar a devolução de um bem. |
+| RF07 | O sistema deverá permitir transferir um bem para outro usuário autorizado. |
+| RF08 | O sistema deverá permitir consultar todos os bens vinculados a um usuário. |
+| RF09 | O sistema deverá exibir a situação atual de cada bem. |
+| RF10 | O sistema deverá registrar o histórico de cautelas, devoluções e transferências. |
+| RF11 | O sistema deverá permitir pesquisar bens por número de patrimônio ou descrição. |
+| RF12 | O sistema deverá exibir produtos com estoque abaixo do mínimo. |
+| RF13 | O sistema deverá apresentar um painel com informações do estoque e dos bens. |
+
+## 8. Requisitos não funcionais
+
+| Código | Requisito |
+|---|---|
+| RNF01 | O sistema deverá funcionar em navegadores web. |
+| RNF02 | A aplicação deverá possuir interface responsiva. |
+| RNF03 | O sistema deverá apresentar linguagem simples e telas organizadas. |
+| RNF04 | O acesso às funções internas deverá exigir autenticação. |
+| RNF05 | Os dados deverão ser validados antes do cadastro. |
+| RNF06 | O sistema deverá preservar o histórico das movimentações. |
+| RNF07 | O projeto deverá utilizar controle de versão no GitHub. |
+| RNF08 | A aplicação deverá ser organizada para facilitar manutenção e expansão. |
+
+## 9. Regras de negócio
+
+| Código | Regra |
+|---|---|
+| RN01 | Cada usuário deverá possuir um cadastro único. |
+| RN02 | Cada bem patrimonial deverá possuir um número de patrimônio único. |
+| RN03 | Um bem poderá estar cautelado para apenas um usuário por vez. |
+| RN04 | Somente usuários cadastrados e ativos poderão receber bens cautelados. |
+| RN05 | Um bem indisponível, baixado ou em manutenção não poderá ser cautelado. |
+| RN06 | Toda cautela deverá registrar usuário, bem, data e responsável pelo lançamento. |
+| RN07 | Um bem somente poderá ser cautelado novamente após ser devolvido ou transferido. |
+| RN08 | A devolução deverá alterar a situação do bem para "Disponível", salvo quando houver necessidade de manutenção. |
+| RN09 | Toda transferência deverá registrar o usuário anterior e o novo usuário responsável. |
+| RN10 | O sistema não deverá apagar o histórico de cautelas, devoluções e transferências. |
+| RN11 | A saída de produtos não poderá ser maior que a quantidade disponível. |
+| RN12 | Itens abaixo ou iguais ao estoque mínimo deverão ser classificados como estoque baixo. |
+
+## 10. Histórias de usuário e critérios de aceitação
+
+**HU01 · Cautelar um bem**
+> Como responsável pelo patrimônio, quero cautelar um bem para um usuário
+> cadastrado, para controlar quem está responsável por cada item.
+
+Critérios de aceitação:
+- [x] O usuário consegue selecionar um bem disponível.
+- [x] O usuário consegue selecionar um usuário cadastrado.
+- [x] O sistema registra a data da cautela.
+- [x] O sistema altera a situação do bem para "Cautelado".
+- [x] O bem aparece na lista de bens do usuário.
+- [x] O sistema impede a cautela de um bem já cautelado.
+
+**HU02 · Consultar bens de um usuário**
+> Como responsável pelo patrimônio, quero consultar os bens vinculados a um
+> usuário, para saber quais itens estão em seu nome.
+
+Critérios de aceitação:
+- [x] O sistema exibe os bens vinculados a cada pessoa.
+- [x] A consulta mostra número de patrimônio, descrição, data e situação.
+- [x] O sistema informa quando o usuário não possui bens cautelados.
+- [ ] Pesquisa de pessoa por texto (ver seção 24).
+
+**HU03 · Área do cliente**
+> Como cliente, quero entrar com meu login e ver só os meus patrimônios e
+> movimentações, para acompanhar o que está sob minha responsabilidade.
+
+Critérios de aceitação:
+- [x] O cliente entra com e-mail e senha.
+- [x] O cliente vê apenas os bens e movimentações ligados a ele (garantido no banco por RLS).
+- [x] Um administrador que entra pela área do cliente é levado ao painel.
+
+**HU04 · Controle de estoque**
+> Como operador, quero registrar entradas e saídas, para manter o saldo de
+> produtos correto.
+
+Critérios de aceitação:
+- [x] Uma entrada soma ao saldo, e uma saída subtrai.
+- [x] Uma saída maior que o saldo é recusada.
+- [x] Produtos com saldo abaixo do mínimo aparecem como "Estoque baixo".
+
+## 11. Protótipo e telas
+
+O protótipo foi feito no **Figma**:
+[StockFlow web interface](https://www.figma.com/make/IZcm6AmFR2OD0CvWAif1tA/StockFlow-web-interface-design?p=f&fullscreen=1).
+
+Telas implementadas:
+
+| Tela | Arquivo |
+|---|---|
+| Site institucional INFOTEC | [`pages/infotec.html`](../pages/infotec.html) |
+| Apresentação do StockFlow + login do administrador | [`pages/index.html`](../pages/index.html) |
+| Dashboard, patrimônios, cadastro de patrimônio, usuários, estoque, movimentações, caixa de entrada | [`pages/index.html`](../pages/index.html) (telas internas) |
+| Área do cliente (login, visão geral, meus patrimônios, minhas movimentações) | [`pages/cliente.html`](../pages/cliente.html) |
+| Suporte técnico com protocolo e anexo | [`pages/Indexsup.html`](../pages/Indexsup.html) |
+| Contato e contratação | [`pages/infotec-contato.html`](../pages/infotec-contato.html) |
+| Portal de documentação institucional | [`docs/documentacao.html`](documentacao.html) |
+
+## 12. Arquitetura inicial (N1)
+
+Na N1, a aplicação era um MVP com **dados simulados**:
+
+```text
+Usuário → Navegador → Interface (HTML/CSS) → Regras (JavaScript) → Dados simulados (LocalStorage / data.js)
+```
+
+O arquivo [`assets/js/data.js`](../assets/js/data.js) ainda guarda os dados de
+demonstração, usados como reserva quando o banco não está configurado.
+
+---
+
+# PARTE 2 · N2: PRODUTO FUNCIONAL
+
+## 13. Stack tecnológica
+
+| Camada | Tecnologia | Uso no projeto |
+|---|---|---|
+| Front-end | **HTML5, CSS3, JavaScript** (sem framework) | Telas, responsividade, validação e lógica de interface |
+| Cliente do banco | **supabase-js v2** (pela CDN jsDelivr) | Chamadas à API REST e à autenticação |
+| Back-end (BaaS) | **Supabase** | API REST automática, autenticação e armazenamento de arquivos |
+| Banco de dados | **PostgreSQL** (no Supabase) | Tabelas, chaves, *constraints*, RLS e triggers em PL/pgSQL |
+| Autenticação | **Supabase Auth** | Login com e-mail e senha, token JWT e sessão |
+| Arquivos | **Supabase Storage** | Bucket privado `support-attachments` |
+| Testes | **Node.js** (`node:test`) | Testes automatizados dos formulários |
+| CI | **GitHub Actions** | Roda os testes a cada push |
+| Hospedagem | **Vercel** (oficial) e GitHub Pages (reserva) | Publicação do site estático |
+| Ferramentas | Git, GitHub, VS Code, Figma, Supabase CLI | Versionamento, edição, protótipo e migrations |
+
+**Comparação com a lista da disciplina:**
+
+| Lista da disciplina | No projeto | Justificativa |
+|---|---|---|
+| HTML5, CSS3, JavaScript | ✅ usados | Base de todo o front-end. |
+| Bootstrap | Não usado | CSS próprio, responsivo, com identidade visual única e sem dependência extra. |
+| PHP Laravel, Next.js, C#, Streamlit | Não usados | O **Supabase** fornece um back-end pronto (BaaS) com API REST e autenticação. As regras ficam no banco (triggers e RLS), o que dispensa um servidor próprio. |
+| MVC | Separação em camadas equivalente | *View* = `pages/*.html`; *Controller* = `app.js` e `client-portal.js`; *Model* e acesso a dados = `supabase-service.js` + banco. |
+| APIs REST | ✅ consumidas | API REST do Supabase (PostgREST) e API de autenticação. |
+| Supabase | ✅ banco oficial | PostgreSQL, Auth e Storage. |
+| Firebase, SQLite | Não usados | O Supabase substitui os dois. Uma versão anterior com Flask e SQLite foi substituída na Sprint 4. |
+| Git, GitHub, Figma | ✅ usados | Versionamento e protótipo. |
+| Docker | Não usado | Não há servidor próprio para empacotar. |
+
+## 14. Arquitetura final (N2)
+
+```text
+                 ┌──────────────────────────────────────┐
+ Navegador ────► │ Vercel (site estático)               │
+                 │ pages/*.html + assets/css + assets/js│
+                 └──────────────────┬───────────────────┘
+                                    │ supabase-js (HTTPS + JSON)
+                                    │ chave pública + token JWT do usuário
+                                    ▼
+                 ┌──────────────────────────────────────┐
+                 │ Supabase                             │
+                 │  ├─ Auth ......... login e sessão    │
+                 │  ├─ PostgREST .... API REST          │
+                 │  ├─ PostgreSQL ... tabelas + RLS     │
+                 │  │                 + triggers        │
+                 │  └─ Storage ...... anexos (privado)  │
+                 └──────────────────────────────────────┘
+```
+
+**Camadas no código:**
+
+| Camada | Arquivos | Responsabilidade |
+|---|---|---|
+| Apresentação (*View*) | `pages/*.html`, `assets/css/*` | Telas e estilos |
+| Controle (*Controller*) | `assets/js/app.js`, `client-portal.js`, `support.js`, `infotec-contact.js` | Eventos, validação de formulário, navegação e renderização |
+| Acesso a dados (*Model/Service*) | `assets/js/supabase-service.js`, `supabase-client.js` | Todas as chamadas ao banco e à autenticação, com tradução de erros |
+| Regras de negócio e segurança | `supabase/migrations/*.sql` | Constraints, triggers, RLS e auditoria |
+
+## 15. Modelagem do banco de dados
+
+O banco está versionado em migrations:
+
+| Migration | Conteúdo |
+|---|---|
+| [`2026112801_stockflow_schema.sql`](../supabase/migrations/2026112801_stockflow_schema.sql) | Tipos, 11 tabelas, RLS, triggers, auditoria, índices e bucket |
+| [`2026120201_contact_requests_staff_read.sql`](../supabase/migrations/2026120201_contact_requests_staff_read.sql) | Leitura da caixa comercial só pela equipe |
+| [`2026120202_client_portal_read.sql`](../supabase/migrations/2026120202_client_portal_read.sql) | Regras da área do cliente |
+| [`2026120401_handle_new_user.sql`](../supabase/migrations/2026120401_handle_new_user.sql) | Criação automática de perfil no cadastro |
+
+Os dados de demonstração estão em [`supabase/seed.sql`](../supabase/seed.sql).
+Os scripts de verificação são [`verify.sql`](../supabase/verify.sql),
+[`final-check.sql`](../supabase/final-check.sql) e [`test.sql`](../supabase/test.sql).
+
+### 15.1 Diagrama entidade-relacionamento (MER)
+
+```mermaid
+erDiagram
+    AUTH_USERS ||--|| PROFILES : "1:1 (id)"
+    DEPARTMENTS ||--o{ PROFILES : "lota"
+    ASSET_CATEGORIES ||--o{ ASSETS : "classifica"
+    PROFILES ||--o{ ASSETS : "responsável"
+    ASSETS ||--o{ ASSET_MOVEMENTS : "histórico"
+    PROFILES ||--o{ ASSET_MOVEMENTS : "de / para / registrado por"
+    STOCK_CATEGORIES ||--o{ STOCK_ITEMS : "classifica"
+    STOCK_ITEMS ||--o{ STOCK_MOVEMENTS : "histórico"
+    PROFILES ||--o{ STOCK_MOVEMENTS : "registrado por"
+    PROFILES ||--o{ SUPPORT_REQUESTS : "solicitante (opcional)"
+    PROFILES ||--o{ AUDIT_LOGS : "autor"
+
+    PROFILES {
+        uuid id PK "= auth.users.id"
+        text name
+        text registration UK "matrícula"
+        app_role role "admin | operator | client"
+        uuid department_id FK
+        boolean active
+    }
+    DEPARTMENTS {
+        uuid id PK
+        text name UK
+    }
+    ASSET_CATEGORIES {
+        uuid id PK
+        text name UK
+    }
+    ASSETS {
+        uuid id PK
+        text code UK "número de patrimônio"
+        text description
+        uuid category_id FK
+        uuid responsible_id FK
+        asset_status status
+        asset_condition condition
+        date registered_at
+    }
+    ASSET_MOVEMENTS {
+        uuid id PK
+        uuid asset_id FK
+        asset_movement_action action
+        uuid from_responsible_id FK
+        uuid to_responsible_id FK
+        uuid registered_by FK
+        date movement_date
+        text notes
+    }
+    STOCK_CATEGORIES {
+        uuid id PK
+        text name UK
+    }
+    STOCK_ITEMS {
+        uuid id PK
+        text name UK
+        uuid category_id FK
+        int quantity "CHECK >= 0"
+        int minimum "CHECK >= 0"
+    }
+    STOCK_MOVEMENTS {
+        uuid id PK
+        uuid stock_item_id FK
+        stock_movement_type type "Entrada | Saída"
+        int quantity "CHECK > 0"
+        uuid registered_by FK
+        date movement_date
+    }
+    SUPPORT_REQUESTS {
+        uuid id PK
+        text protocol UK
+        text name
+        text email
+        text category
+        text priority
+        text subject
+        text message
+        text attachment_name
+        request_status status
+        uuid requester_id FK
+    }
+    CONTACT_REQUESTS {
+        uuid id PK
+        text protocol UK
+        text name
+        text email
+        text service
+        text budget
+        text message
+        boolean terms_accepted
+    }
+    AUDIT_LOGS {
+        uuid id PK
+        uuid actor_id FK
+        text entity
+        uuid entity_id
+        text action "INSERT | UPDATE | DELETE"
+        jsonb old_value
+        jsonb new_value
+    }
+```
+
+### 15.2 Tipos enumerados
+
+| Tipo | Valores |
+|---|---|
+| `app_role` | `admin`, `operator`, `client` |
+| `asset_status` | Disponível, Cautelado, Manutenção, Baixado |
+| `asset_condition` | Bom, Regular, Necessita manutenção |
+| `asset_movement_action` | Cautela, Transferência, Devolução, Manutenção, Baixa |
+| `stock_movement_type` | Entrada, Saída |
+| `request_status` | Aberta, Em andamento, Resolvida, Cancelada |
+
+### 15.3 Triggers (regras de negócio no banco)
+
+| Trigger | Quando | O que faz | Regras |
+|---|---|---|---|
+| `asset_movement_apply` → `apply_asset_movement()` | antes de inserir em `asset_movements` | Valida a ação e atualiza status e responsável do bem. Trava a linha com `FOR UPDATE`. | RN03, RN05, RN07, RN08, RN09 |
+| `stock_movement_apply` → `apply_stock_movement()` | antes de inserir em `stock_movements` | Soma ou subtrai do saldo e recusa saída maior que o saldo. Trava a linha com `FOR UPDATE`. | RN11 |
+| `*_audit` → `write_audit_log()` | depois de inserir, alterar ou excluir em 7 tabelas | Grava autor, ação, valor antigo e novo (JSONB) em `audit_logs`. | RN10, RNF06 |
+| `*_updated_at` → `handle_updated_at()` | antes de alterar | Atualiza `updated_at` | — |
+| `on_auth_user_created` → `handle_new_user()` | depois de criar usuário no Auth | Cria o perfil, sempre com papel `client` | RN01 |
+
+### 15.4 Integridade
+
+- **Chaves únicas:** `assets.code` (RN02), `profiles.registration` (RN01), `stock_items.name`, protocolos.
+- **CHECK:** `quantity >= 0`, `minimum >= 0` e `stock_movements.quantity > 0`.
+- **Chaves estrangeiras** em todas as relações. `profiles` é apagado junto com o usuário do Auth (`on delete cascade`).
+- **13 índices** para as consultas mais usadas: código, status, responsável, datas e auditoria.
+
+## 16. API REST
+
+O projeto **consome a API REST** gerada automaticamente pelo Supabase
+(PostgREST) sobre as tabelas do PostgreSQL, além da API de autenticação. Toda
+chamada passa por [`assets/js/supabase-service.js`](../assets/js/supabase-service.js).
+
+| Operação no serviço | Método HTTP e rota equivalentes |
+|---|---|
+| `signIn` | `POST /auth/v1/token?grant_type=password` |
+| `signOut` | `POST /auth/v1/logout` |
+| `listAssets` | `GET /rest/v1/assets?select=...` |
+| `createAsset` | `POST /rest/v1/assets` |
+| `createAssetMovement` | `POST /rest/v1/asset_movements` |
+| `listStockItems` / `createStockItem` | `GET` / `POST /rest/v1/stock_items` |
+| `updateStockItem` | `PATCH /rest/v1/stock_items?name=eq...` |
+| `deleteStockItem` | `DELETE /rest/v1/stock_items?name=eq...` |
+| `createStockMovement` | `POST /rest/v1/stock_movements` |
+| `listProfiles` / `updateProfile` | `GET` / `PATCH /rest/v1/profiles` |
+| `listAuditLogs` | `GET /rest/v1/audit_logs` |
+| `createSupportRequest` / `createContactRequest` | `POST /rest/v1/support_requests` / `contact_requests` |
+| `uploadSupportAttachment` | `POST /storage/v1/object/support-attachments/...` |
+
+Toda requisição leva a chave pública (`apikey`) e, quando há login, o token
+JWT do usuário (`Authorization: Bearer ...`). O PostgreSQL aplica a RLS com
+base nesse token.
+
+## 17. CRUD por entidade
+
+| Entidade | Criar | Consultar | Atualizar | Excluir |
+|---|---|---|---|---|
+| Produtos de estoque (`stock_items`) | ✅ | ✅ | ✅ | ✅ |
+| Movimentações de estoque | ✅ | ✅ | — (histórico imutável, RN10) | — (histórico imutável, RN10) |
+| Patrimônios (`assets`) | ✅ | ✅ | ✅ status e responsável, por movimentação | Baixa lógica (status "Baixado"), para preservar o histórico |
+| Movimentações de patrimônio | ✅ | ✅ | — (RN10) | — (RN10) |
+| Perfis (`profiles`) | Automático no cadastro (trigger) | ✅ | ✅ no banco (`updateProfile`) | Ao excluir o usuário no Auth (cascade), se não houver bens ou movimentações ligados; senão, desativar (`active = false`) |
+| Suporte e contato | ✅ (público) | ✅ (equipe) | ✅ status (equipe) | — |
+
+O CRUD completo, com as quatro operações na interface e no banco, está no
+**estoque**. Nos patrimônios e movimentações, a exclusão física foi trocada de
+propósito por baixa lógica e histórico imutável, como manda a RN10.
+
+## 18. Autenticação e controle de acesso
+
+### 18.1 Fluxo
+
+```mermaid
+sequenceDiagram
+    actor U as Usuário
+    participant F as Front-end
+    participant A as Supabase Auth
+    participant DB as PostgreSQL (RLS)
+    U->>F: e-mail e senha
+    F->>A: signInWithPassword
+    A-->>F: sessão + token JWT
+    F->>DB: SELECT profiles WHERE id = auth.uid()
+    DB-->>F: perfil (role, active)
+    alt sem perfil, inativo ou papel inválido
+        F->>A: signOut
+        F-->>U: mensagem clara em português
+    else admin ou operator
+        F-->>U: painel StockFlow
+    else client
+        F-->>U: área do cliente
+    end
+```
+
+### 18.2 Componentes
+
+| Parte | Implementação | Arquivo |
+|---|---|---|
+| Login | `signInWithPassword` + carga do perfil | `supabase-service.js` (`signIn`) |
+| Logout | `auth.signOut()` e limpeza do estado | `supabase-service.js`, `app.js` (`logoutCliente`) |
+| Sessão | `persistSession` e `autoRefreshToken`. A sessão sobrevive ao recarregar a página. | `supabase-client.js` |
+| Restauração da sessão | `getSessionProfile` ao abrir a página | `app.js`, `client-portal.js` |
+| Rotas protegidas | O painel só abre para `admin` e `operator`. O cliente é levado a `cliente.html`, e o admin que entra lá volta ao painel. | `app.js` (`openApp`, `loginCliente`), `client-portal.js` (`openPortal`) |
+| Cadastro | Trigger `handle_new_user` cria o perfil sempre como `client`. O papel nunca vem do navegador. | migration `2026120401` |
+| Autorização real | RLS no PostgreSQL com `auth.uid()` e a função `is_staff()` | migrations |
+
+### 18.3 Perfis de acesso
+
+| Papel | Acesso |
+|---|---|
+| `admin` | Painel completo, usuários, auditoria e caixa de entrada |
+| `operator` | Painel operacional: patrimônio, estoque e movimentações |
+| `client` | Só a área do cliente, com os próprios bens e movimentações |
+
+Para promover uma conta, rode no SQL Editor do Supabase:
+
+```sql
+update public.profiles p set role = 'admin'
+from auth.users u
+where u.id = p.id and lower(u.email) = lower('email@exemplo.com');
+```
+
+## 19. Validações e tratamento de erros
+
+**No front-end:**
+- campos obrigatórios, formatos e limites com HTML5 (`required`, `type`, `maxlength`) e `checkValidity()`;
+- validação de regras antes de enviar: cautela só de bem disponível, transferência só de bem cautelado, saída menor ou igual ao saldo;
+- código de patrimônio convertido para maiúsculas;
+- confirmação antes de excluir.
+
+**No banco:** enums, `CHECK`, `UNIQUE`, `NOT NULL`, chaves estrangeiras e as
+exceções dos triggers ("Quantidade insuficiente em estoque", "A cautela exige
+um patrimônio disponível").
+
+**Tradução de erros** (`translateError` em `supabase-service.js`):
+
+| Erro técnico | Mensagem ao usuário |
+|---|---|
+| `invalid_credentials` | E-mail ou senha inválidos. |
+| `email_not_confirmed` | Confirme seu e-mail pelo link enviado antes de entrar. |
+| `429` | Muitas tentativas em sequência. Aguarde alguns minutos. |
+| `23505` (duplicado) | Já existe um registro com esses dados. |
+| `23503` (vínculo) | Este registro está vinculado a outros dados e não pode ser alterado ou excluído. |
+| `42501` / RLS | Você não tem permissão para realizar esta operação. |
+| JWT expirado | Sua sessão expirou. Entre novamente. |
+| Falha de rede | Sem conexão com o servidor. Verifique sua internet. |
+
+Erros inesperados são capturados globalmente (`error` e
+`unhandledrejection`), mostram um alerta amigável e são registrados no console.
+
+## 20. Segurança
+
+- **Só a chave pública** (*publishable*) fica no front-end, em `assets/js/supabase-config.js`. A chave `service_role` nunca entra no repositório. O `.gitignore` bloqueia `.env` e `.env.*`.
+- **RLS ativa em todas as 11 tabelas.** Mesmo alterando o JavaScript no navegador, o banco recusa o que o perfil não pode fazer.
+- **O papel nunca vem do cliente:** todo cadastro nasce como `client`.
+- **Contas desativadas** (`active = false`) são desconectadas no login.
+- **Anexos de suporte** ficam num bucket **privado**, com limite de 10 MB e só JPG, PNG, PDF ou DOC/DOCX. Só a equipe consegue ler.
+- **Auditoria automática** de alterações em `audit_logs`.
+- **Escape de HTML** (`esc()`) em tudo o que é renderizado, contra XSS.
+- Funções `security definer` com `search_path` fixo.
+
+## 21. Testes
+
+### 21.1 Testes automatizados (unitários)
+
+[`tests/forms.test.cjs`](../tests/forms.test.cjs), com o test runner nativo do
+Node.js (`node:test`):
+
+| Teste | O que verifica |
+|---|---|
+| Suporte envia ao Supabase | Envio remoto sem usar LocalStorage, com protocolos distintos |
+| Suporte sem Supabase | Mantém o envio local como reserva |
+| Contato envia ao Supabase | Envio remoto sem ler LocalStorage |
+| Contato sem Supabase | Mantém o envio local como reserva |
+
+```bash
+node --test tests/forms.test.cjs
+```
+
+Rodam automaticamente no **GitHub Actions** a cada push, em
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml).
+
+### 21.2 Testes de integração (front-end + API + banco)
+
+Os testes abaixo exercitam o caminho completo: tela → supabase-js → API REST →
+PostgreSQL (RLS e triggers). Rodam no sistema online com uma conta `admin` e
+uma conta `client`.
+
+| ID | Cenário | Passos | Resultado esperado | Resultado |
+|---|---|---|---|---|
+| CT01 | Login do admin | "Explorar o sistema" → e-mail e senha do admin | Abre o painel com o nome do admin | |
+| CT02 | Senha errada | Login com senha inválida | "E-mail ou senha inválidos." e continua na tela de login | |
+| CT03 | Login do cliente pelo painel | Conta `client` em "Explorar o sistema" | É levado à área do cliente | |
+| CT04 | Admin na área do cliente | Conta `admin` em `cliente.html` | É levado ao painel | |
+| CT05 | Sessão persistente | Login → recarregar a página (F5) | Continua logado | |
+| CT06 | Logout | "Sair da conta" → recarregar | Volta para o login | |
+| CT07 | Cadastrar patrimônio | Admin cadastra `PAT-TESTE-01` | Aparece na lista e no Table Editor do Supabase | |
+| CT08 | Código duplicado | Cadastrar `PAT-TESTE-01` de novo | "Já existe um registro com esses dados." (RN02) | |
+| CT09 | Cautela | Cautelar `PAT-TESTE-01` para o cliente | Status "Cautelado". Registro em `asset_movements` e `audit_logs` | |
+| CT10 | Cautela inválida | Cautelar de novo o mesmo bem | Recusado: "A cautela exige um patrimônio disponível." (RN05) | |
+| CT11 | Cliente vê o bem | Cliente entra → "Meus patrimônios" | `PAT-TESTE-01` aparece; bens de outros não aparecem | |
+| CT12 | Devolução | Admin registra a devolução | Status "Disponível", e o bem some da área do cliente (RN08) | |
+| CT13 | Entrada de estoque | Entrada de 10 unidades num produto | Saldo aumenta em 10 (trigger) | |
+| CT14 | Saída acima do saldo | Saída maior que o saldo | Recusado: "Quantidade insuficiente em estoque" (RN11) | |
+| CT15 | Editar e excluir produto | Editar o nome → excluir | Alterações refletidas no banco | |
+| CT16 | Suporte com anexo | Enviar chamado com PDF, sem login | Protocolo exibido; arquivo no bucket privado | |
+| CT17 | Contato comercial | Enviar formulário de contato | Aparece na caixa de entrada do admin | |
+
+Para conferir no banco depois dos testes, rode
+[`supabase/final-check.sql`](../supabase/final-check.sql) no SQL Editor.
+
+### 21.3 Testes de usabilidade
+
+**Objetivo:** verificar se usuários novos conseguem usar o sistema sem ajuda
+(RNF03).
+
+**Participantes:** 3 a 5 pessoas que não participaram do desenvolvimento.
+
+**Roteiro de tarefas:**
+
+| ID | Tarefa | Perfil | Sucesso quando |
+|---|---|---|---|
+| T1 | A partir do site INFOTEC, chegar ao login do StockFlow | admin | Chega à tela de login sem ajuda |
+| T2 | Cadastrar um patrimônio novo | admin | Patrimônio aparece na lista |
+| T3 | Cautelar esse patrimônio para um cliente | admin | Status "Cautelado" |
+| T4 | Registrar a entrada de 5 unidades de um produto | admin | Saldo atualizado |
+| T5 | Descobrir quais produtos estão com estoque baixo | admin | Aponta os itens corretos |
+| T6 | Entrar como cliente e listar os próprios patrimônios | client | Vê o bem cautelado em T3 |
+| T7 | Abrir um chamado de suporte | visitante | Recebe o número de protocolo |
+
+**Métricas por tarefa:** concluiu (sim/não), tempo em segundos, número de erros
+e se pediu ajuda.
+
+**Questionário SUS** (System Usability Scale), aplicado ao final. São 10
+afirmações com notas de 1 (discordo totalmente) a 5 (concordo totalmente):
+
+1. Eu usaria este sistema com frequência.
+2. Achei o sistema desnecessariamente complexo.
+3. Achei o sistema fácil de usar.
+4. Precisaria de ajuda técnica para usar o sistema.
+5. As funções do sistema estão bem integradas.
+6. O sistema tem muitas inconsistências.
+7. A maioria das pessoas aprenderia a usar rapidamente.
+8. Achei o sistema complicado de usar.
+9. Me senti confiante usando o sistema.
+10. Precisei aprender muita coisa antes de usar.
+
+**Cálculo:** nos itens ímpares, nota − 1; nos pares, 5 − nota. Some tudo e
+multiplique por 2,5. O resultado vai de 0 a 100; acima de 68 é considerado bom.
+
+**Registro dos resultados:**
+
+| Participante | T1 | T2 | T3 | T4 | T5 | T6 | T7 | SUS | Observações |
+|---|---|---|---|---|---|---|---|---|---|
+| P1 | | | | | | | | | |
+| P2 | | | | | | | | | |
+| P3 | | | | | | | | | |
+
+**Problemas encontrados e melhorias:**
+
+| Problema observado | Gravidade | Melhoria proposta |
+|---|---|---|
+| | | |
+
+## 22. Deploy e execução
+
+### 22.1 Online
+
+- **Sistema:** https://infotec-delta.vercel.app
+- **Administrador:** https://infotec-delta.vercel.app/pages/index.html → "Explorar o sistema"
+- **Cliente:** https://infotec-delta.vercel.app/pages/cliente.html
+
+A **Vercel** publica automaticamente a branch `main`, com preset `Other`, sem
+build e sem variáveis de ambiente. Fluxo da equipe: commit e push na `dev` →
+pull request da `dev` para a `main` → deploy automático. O GitHub Pages
+(https://tvsinho8990-hub.github.io/INFOTEC/) é o endereço reserva.
+
+### 22.2 Local
+
+1. `git clone https://github.com/tvsinho8990-hub/INFOTEC.git` e `git checkout dev`.
+2. Abrir a pasta no VS Code e iniciar `index.html` com a extensão **Live Server**. Não abra por `file://`.
+3. Testes: `node --test tests/forms.test.cjs`.
+
+### 22.3 Banco
+
+```bash
+npx supabase login
+npx supabase link --project-ref jnwjhnxvrixhybrnkumb
+npx supabase db push --remote
+```
+
+O guia completo está em [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
+
+## 23. Rastreabilidade dos requisitos
+
+| Requisito | Situação | Onde está |
+|---|---|---|
+| RF01 Cadastrar usuários | ⚠️ Parcial | Conta criada no Supabase Auth; perfil criado por trigger; listagem no painel |
+| RF02 Cadastrar produtos e bens | ✅ | `createStockItem`, `createAsset` |
+| RF03 Entradas e saídas | ✅ | `createStockMovement` + trigger `apply_stock_movement` |
+| RF04 Cautelar bem | ✅ | `createAssetMovement` + trigger `apply_asset_movement` |
+| RF05 Data e responsável da cautela | ✅ | `movement_date`, `registered_by` |
+| RF06 Devolução | ✅ | Ação "Devolução" |
+| RF07 Transferência | ✅ | Ação "Transferência" |
+| RF08 Bens por usuário | ✅ | Tela de usuários (contagem) e área do cliente |
+| RF09 Situação do bem | ✅ | `assets.status` |
+| RF10 Histórico | ✅ | `asset_movements`, `stock_movements`, `audit_logs` |
+| RF11 Pesquisar bens | ❌ | Pendente (seção 24) |
+| RF12 Estoque baixo | ✅ | Indicador "Estoque baixo" no estoque e no dashboard |
+| RF13 Painel | ✅ | Dashboard |
+| RNF01 Navegadores | ✅ | Aplicação web padrão |
+| RNF02 Responsivo | ✅ | Media queries em `assets/css` |
+| RNF03 Linguagem simples | ✅ | Mensagens em português; teste de usabilidade (21.3) |
+| RNF04 Autenticação | ✅ | Seção 18 |
+| RNF05 Validação | ✅ | Seção 19 |
+| RNF06 Histórico preservado | ✅ | Movimentações sem exclusão + auditoria |
+| RNF07 GitHub | ✅ | Repositório e histórico de commits |
+| RNF08 Manutenção | ✅ | Camadas separadas + migrations versionadas |
+| RN01 a RN11 | ✅ | Constraints e triggers (seção 15) |
+| RN12 Estoque baixo "igual ao mínimo" | ⚠️ | Hoje só marca abaixo do mínimo (seção 24) |
+
+## 24. Limitações conhecidas e próximos passos
+
+| Item | Situação atual | Próximo passo |
+|---|---|---|
+| Gestão de usuários pelo painel (criar, excluir, trocar papel) | Feita no painel do Supabase | Tela de usuários usando `updateProfile` + Edge Function para criar e excluir contas |
+| Pesquisa de bens (RF11) | Não implementada na versão Supabase | Campo de busca por código e descrição na lista de patrimônios |
+| RN12 (saldo igual ao mínimo) | Marca só saldo **abaixo** do mínimo | Trocar `<` por `<=` em `situacaoEstoque` |
+| Situações "Extraviado" e "Devolvido" (doc. da N1) | Não existem no enum. Devolução volta para "Disponível". | Adicionar "Extraviado" ao `asset_status` |
+| Permissão de perfis | A regra `staff manage profiles` deixa um operador alterar papéis | Migration restringindo a alteração de `role` ao `admin` |
+| Recuperação de senha | Não implementada | `resetPasswordForEmail` do Supabase Auth |
+| Testes de integração automatizados | Roteiro manual (21.2) | Script Node com `fetch` contra o Supabase, usando contas de teste |
+
+---
+
+**INFOTEC · StockFlow** · Software House iPhone-7 · 2026

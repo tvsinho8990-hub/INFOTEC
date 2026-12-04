@@ -238,6 +238,7 @@ Guia completo: [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
 
 ## Documentação complementar
 
+- 📘 **[docs/DOCUMENTACAO_COMPLETA.md](docs/DOCUMENTACAO_COMPLETA.md)**: documentação completa da N1 e da N2 (identidade, equipe, Scrum, backlog, requisitos, histórias, MER, API, autenticação, segurança e testes). Versão em PDF: [docs/Documentacao_StockFlow_INFOTEC.pdf](docs/Documentacao_StockFlow_INFOTEC.pdf).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): arquitetura do sistema.
 - [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md): configuração do banco.
 - [docs/documentacao.html](docs/documentacao.html): informações institucionais e padrões da INFOTEC.
