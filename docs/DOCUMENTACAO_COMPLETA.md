@@ -287,9 +287,9 @@ Telas implementadas:
 |---|---|
 | Site institucional INFOTEC | [`pages/infotec.html`](../pages/infotec.html) |
 | Apresentação do StockFlow + login do administrador | [`pages/index.html`](../pages/index.html) |
-| Dashboard, patrimônios (com pesquisa), cadastro de patrimônio, usuários (com gestão de funções), cadastro de usuário, estoque, movimentações, caixa de entrada | [`pages/index.html`](../pages/index.html) (telas internas) |
-| Área do cliente (login, visão geral, meus patrimônios, minhas movimentações) | [`pages/cliente.html`](../pages/cliente.html) |
-| Suporte técnico com protocolo e anexo | [`pages/Indexsup.html`](../pages/Indexsup.html) |
+| Dashboard, patrimônios (com pesquisa, edição e exclusão), cadastro de patrimônio, manutenção, filtros de equipamentos, usuários (com gestão de funções e reset de senha), cadastro de usuário, estoque, movimentações, caixa de entrada comercial, suporte (atendimento de chamados) | [`pages/index.html`](../pages/index.html) (telas internas) |
+| Área do cliente (login, visão geral, meus patrimônios, minhas movimentações, central de suporte) | [`pages/cliente.html`](../pages/cliente.html) |
+| Endereço antigo do suporte (redireciona para a área do cliente) | [`pages/Indexsup.html`](../pages/Indexsup.html) |
 | Contato e contratação | [`pages/infotec-contato.html`](../pages/infotec-contato.html) |
 | Portal de documentação institucional | [`docs/documentacao.html`](documentacao.html) |
 
@@ -320,7 +320,7 @@ demonstração, usados como reserva quando o banco não está configurado.
 | Arquivos | **Supabase Storage** | Bucket privado `support-attachments` |
 | Testes | **Node.js** (`node:test`) | 28 testes unitários (formulários, regras, senha, filtros, manutenção) e testes de integração com o Supabase real |
 | CI | **GitHub Actions** | Roda os testes a cada push |
-| Hospedagem | **Vercel** (oficial) e GitHub Pages (reserva) | Publicação do site estático |
+| Hospedagem | **Vercel** | Publicação do site estático a partir da branch `main` |
 | Ferramentas | Git, GitHub, VS Code, Figma, Supabase CLI, Mermaid, Markdown | Versionamento, edição, protótipo, migrations e diagramas da documentação |
 
 **Comparação com a lista da disciplina:**
@@ -362,7 +362,7 @@ demonstração, usados como reserva quando o banco não está configurado.
 | Camada | Arquivos | Responsabilidade |
 |---|---|---|
 | Apresentação (*View*) | `pages/*.html`, `assets/css/*` | Telas e estilos |
-| Controle (*Controller*) | `assets/js/app.js`, `client-portal.js`, `support.js`, `infotec-contact.js` | Eventos, validação de formulário, navegação e renderização |
+| Controle (*Controller*) | `assets/js/app.js`, `client-portal.js`, `support-admin.js`, `password-change.js`, `mobile-menu.js`, `infotec-contact.js` | Eventos, validação de formulário, navegação e renderização |
 | Acesso a dados (*Model/Service*) | `assets/js/supabase-service.js`, `supabase-client.js` | Todas as chamadas ao banco e à autenticação, com tradução de erros |
 | Regras de negócio e segurança | `supabase/migrations/*.sql` | Constraints, triggers, RLS e auditoria |
 
@@ -715,13 +715,13 @@ Erros inesperados são capturados globalmente (`error` e
 ## 20. Segurança
 
 - **Só a chave pública** (*publishable*) fica no front-end, em `assets/js/supabase-config.js`. A chave `service_role` nunca entra no repositório. O `.gitignore` bloqueia `.env` e `.env.*`.
-- **RLS ativa em todas as 11 tabelas.** Mesmo alterando o JavaScript no navegador, o banco recusa o que o perfil não pode fazer.
+- **RLS ativa em todas as 13 tabelas.** Mesmo alterando o JavaScript no navegador, o banco recusa o que o perfil não pode fazer.
 - **O papel nunca vem do cliente:** todo cadastro nasce como `client`.
 - **Só o administrador altera perfis e funções** (`is_admin()`). O operador não consegue se promover. Ao bloquear uma alteração, a RLS não altera nenhuma linha, e o sistema avisa "Você não tem permissão".
 - **A auditoria não pode ser forjada:** só o trigger grava em `audit_logs`, e a API só permite leitura.
 - **Senhas:** quem conhece a senha definitiva é só o próprio usuário. A senha provisória é obrigatoriamente trocada no primeiro acesso, e o reset grava hash bcrypt pelo banco, sem chave secreta no navegador.
 - **Contas desativadas** (`active = false`) são desconectadas no login.
-- **Anexos de suporte** ficam num bucket **privado**, com limite de 10 MB e só JPG, PNG, PDF ou DOC/DOCX. Só a equipe consegue ler.
+- **Chamados de suporte:** o cliente só vê os próprios (RLS por `requester_id`) e não consegue preencher prazo nem observação da equipe (trigger). O bucket de anexos `support-attachments` é **privado**, com limite de 10 MB e só JPG, PNG, PDF ou DOC/DOCX.
 - **Auditoria automática** de alterações em `audit_logs`.
 - **Escape de HTML** (`esc()`) em tudo o que é renderizado, contra XSS.
 - Funções `security definer` com `search_path` fixo.
@@ -732,9 +732,9 @@ Erros inesperados são capturados globalmente (`error` e
 
 Usam o test runner nativo do Node.js (`node:test`) e rodam automaticamente no
 **GitHub Actions** a cada push
-([`.github/workflows/pages.yml`](../.github/workflows/pages.yml)).
+([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)).
 
-[`tests/forms.test.cjs`](../tests/forms.test.cjs), formulários públicos:
+[`tests/forms.test.cjs`](../tests/forms.test.cjs), formulários públicos (contato comercial e o formulário antigo de suporte, `support.js`, hoje substituído pela central de suporte da área do cliente):
 
 | Teste | O que verifica |
 |---|---|
@@ -831,16 +831,16 @@ supabase-js → API REST → PostgreSQL. Roda no sistema online com uma conta
 | CT04 | Admin na área do cliente | Conta `admin` em `cliente.html` | É levado ao painel | |
 | CT05 | Sessão persistente | Login → recarregar a página (F5) | Continua logado | |
 | CT06 | Logout | "Sair da conta" → recarregar | Volta para o login | |
-| CT07 | Cadastrar patrimônio | Admin cadastra `PAT-TESTE-01` | Aparece na lista e no Table Editor do Supabase | |
-| CT08 | Código duplicado | Cadastrar `PAT-TESTE-01` de novo | "Já existe um registro com esses dados." (RN02) | |
-| CT09 | Cautela | Cautelar `PAT-TESTE-01` para o cliente | Status "Cautelado". Registro em `asset_movements` e `audit_logs` | |
+| CT07 | Cadastrar patrimônio | Admin cadastra `PT-9001` | Aparece na lista e no Table Editor do Supabase | |
+| CT08 | Código duplicado | Cadastrar `PT-9001` de novo | "Já existe um registro com esses dados." (RN02) | |
+| CT09 | Cautela | Cautelar `PT-9001` para o cliente | Status "Cautelado". Registro em `asset_movements` e `audit_logs` | |
 | CT10 | Cautela inválida | Cautelar de novo o mesmo bem | Recusado: "A cautela exige um patrimônio disponível." (RN05) | |
-| CT11 | Cliente vê o bem | Cliente entra → "Meus patrimônios" | `PAT-TESTE-01` aparece; bens de outros não aparecem | |
+| CT11 | Cliente vê o bem | Cliente entra → "Meus patrimônios" | `PT-9001` aparece; bens de outros não aparecem | |
 | CT12 | Devolução | Admin registra a devolução | Status "Disponível", e o bem some da área do cliente (RN08) | |
 | CT13 | Entrada de estoque | Entrada de 10 unidades num produto | Saldo aumenta em 10 (trigger) | |
 | CT14 | Saída acima do saldo | Saída maior que o saldo | Recusado: "Quantidade insuficiente em estoque" (RN11) | |
 | CT15 | Editar e excluir produto | Editar o nome → excluir | Alterações refletidas no banco | |
-| CT16 | Suporte com anexo | Enviar chamado com PDF, sem login | Protocolo exibido; arquivo no bucket privado | |
+| CT16 | Abrir chamado | Cliente → Central de suporte → preencher telefone, patrimônio e impacto → Enviar | Protocolo exibido; chamado em "Minhas solicitações" | |
 | CT17 | Contato comercial | Enviar formulário de contato | Aparece na caixa de entrada do admin | |
 | CT18 | Pesquisa de patrimônio | Digitar parte do código ou da descrição | A lista filtra na hora (RF11) | |
 | CT19 | Cadastrar usuário | Admin → Usuários → Novo usuário (e-mail, senha, função) | Conta criada; aparece na lista com a função escolhida | |
@@ -851,6 +851,10 @@ supabase-js → API REST → PostgreSQL. Roda no sistema online com uma conta
 | CT24 | Nova senha fraca | Tentar salvar `123456` como nova senha | "Essa senha é muito fácil" | |
 | CT25 | Login com a senha nova | Sair → entrar com a senha pessoal | Entra direto, sem pedir troca | |
 | CT26 | Reset pelo admin | Admin → Resetar senha → a pessoa entra com a provisória | A troca de senha é pedida de novo | |
+| CT27 | Encaminhar para manutenção | Patrimônios → Manutenção em `PT-9001` cautelado → concluir na tela Manutenção | Status vai para "Manutenção" e, ao concluir, volta para "Cautelado" com o mesmo responsável | |
+| CT28 | Tela de filtros | Filtros → "Cautelados" → digitar o nome do cliente → digitar `9001` | Mostra só os bens cautelados do cliente; depois só o `PT-9001` | |
+| CT29 | Atender chamado | Admin → Suporte → Atender → status "Em andamento", prazo e observação → Salvar | Cliente vê o novo status, o prazo, o retorno e o histórico | |
+| CT30 | Menu no celular | Abrir o painel no celular → "☰ Menu" → escolher uma tela | A gaveta abre, a tela muda e a gaveta fecha | |
 
 Para conferir no banco depois dos testes, rode
 [`supabase/final-check.sql`](../supabase/final-check.sql) no SQL Editor.
@@ -918,8 +922,8 @@ multiplique por 2,5. O resultado vai de 0 a 100; acima de 68 é considerado bom.
 
 A **Vercel** publica automaticamente a branch `main`, com preset `Other`, sem
 build e sem variáveis de ambiente. Fluxo da equipe: commit e push na `dev` →
-pull request da `dev` para a `main` → deploy automático. O GitHub Pages
-(https://tvsinho8990-hub.github.io/INFOTEC/) é o endereço reserva.
+pull request da `dev` para a `main` → deploy automático na Vercel. O GitHub
+Actions roda os testes a cada push e pull request.
 
 ### 22.2 Local
 

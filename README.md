@@ -3,7 +3,7 @@
 > Sistema web de controle de patrimônio, estoque e movimentações, desenvolvido
 > pela **Software House iPhone-7** no projeto INFOTEC.
 
-[![Testes automatizados](https://github.com/tvsinho8990-hub/INFOTEC/actions/workflows/pages.yml/badge.svg?branch=dev)](https://github.com/tvsinho8990-hub/INFOTEC/actions/workflows/pages.yml)
+[![Testes automatizados](https://github.com/tvsinho8990-hub/INFOTEC/actions/workflows/tests.yml/badge.svg?branch=dev)](https://github.com/tvsinho8990-hub/INFOTEC/actions/workflows/tests.yml)
 [![Vercel](https://img.shields.io/badge/online-infotec--delta.vercel.app-000000?logo=vercel)](https://infotec-delta.vercel.app)
 
 **Problema:** empresas têm dificuldade em saber onde estão seus bens, quem é o
@@ -35,7 +35,7 @@ responsáveis.
 | 🌐 Site institucional INFOTEC | [infotec-delta.vercel.app](https://infotec-delta.vercel.app/) |
 | 🛠️ StockFlow: painel do administrador ("Explorar o sistema") | [pages/index.html](https://infotec-delta.vercel.app/pages/index.html) |
 | 👤 StockFlow: área do cliente | [pages/cliente.html](https://infotec-delta.vercel.app/pages/cliente.html) |
-| 🎧 Suporte técnico | [pages/Indexsup.html](https://infotec-delta.vercel.app/pages/Indexsup.html) |
+| 🎧 Central de suporte (dentro da área do cliente, com login) | [pages/cliente.html](https://infotec-delta.vercel.app/pages/cliente.html) |
 | 💼 Contato comercial | [pages/infotec-contato.html](https://infotec-delta.vercel.app/pages/infotec-contato.html) |
 | 🎨 Protótipo (Figma) | [StockFlow web interface](https://www.figma.com/make/IZcm6AmFR2OD0CvWAif1tA/StockFlow-web-interface-design?p=f&fullscreen=1) |
 
@@ -79,7 +79,6 @@ manutenção, histórico de chamados, auditoria) e permissões por **RLS**.
 
 ![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
-![GitHub Pages](https://img.shields.io/badge/GitHub_Pages-reserva-222222?style=for-the-badge&logo=githubpages&logoColor=white)
 
 ### Versionamento e ferramentas
 
@@ -125,21 +124,26 @@ O sistema tem quatro frentes, todas ligadas ao mesmo banco no Supabase:
    os patrimônios e movimentações ligados a ele. Também abre chamados de
    suporte (com telefone, patrimônio relacionado e impacto) e acompanha o
    status, o prazo e o retorno da equipe.
-4. **Suporte e contato** (`pages/Indexsup.html` e `pages/infotec-contato.html`):
-   formulários públicos, sem login. O suporte gera um número de protocolo e
-   aceita anexos, guardados em um bucket privado.
+4. **Contato comercial** (`pages/infotec-contato.html`): formulário público,
+   sem login, que gera um número de protocolo e cai na caixa de entrada
+   comercial do painel. O suporte técnico fica na área do cliente: o link
+   antigo `pages/Indexsup.html` redireciona para lá.
 
 ### Fluxo de um usuário novo
 
 ```text
-Cadastro no Supabase Auth
-        │  trigger handle_new_user
+Admin cria a conta no painel (Novo usuário)
+  nome, e-mail, função e senha provisória 123456
+        │  trigger handle_new_user cria o perfil
         ▼
-Perfil criado como "client"  ──►  acessa só a Área do cliente
-        │  admin promove o perfil (SQL abaixo)
+Primeiro login  ──►  o sistema obriga a trocar a senha provisória
         ▼
-"operator" ou "admin"        ──►  acessa o Painel StockFlow
+"client"             ──►  acessa só a Área do cliente
+"operator" ou "admin" ──►  acessa o Painel StockFlow
 ```
+
+Se o usuário esquecer a senha, o admin usa **Resetar senha** na tela de
+usuários: a conta volta a ter uma senha provisória e a troca é exigida de novo.
 
 ## Arquitetura
 
@@ -148,9 +152,11 @@ Navegador (HTML/CSS/JS estático hospedado na Vercel)
         │  supabase-js + chave pública (publishable)
         ▼
 Supabase
- ├── Auth ........ login por e-mail e senha
+ ├── Auth ........ login por e-mail e senha, senha provisória e reset
+ ├── API REST .... gerada pelo PostgREST sobre as tabelas
  ├── PostgreSQL .. tabelas + RLS (cada perfil só acessa o que pode)
- ├── Triggers .... estoque, movimentações, auditoria e criação de perfil
+ ├── Triggers .... estoque, cautelas, manutenção, histórico de chamados,
+ │                 auditoria e criação de perfil (PL/pgSQL)
  └── Storage ..... bucket privado support-attachments
 ```
 
@@ -162,11 +168,14 @@ o código.
 
 | Papel | Acesso |
 |---|---|
-| `admin` | Painel completo, gestão de usuários e auditoria |
-| `operator` | Painel operacional (patrimônio, estoque, movimentações) |
-| `client` | Somente a área do cliente, com os próprios dados |
+| `admin` | Painel completo, incluindo a gestão de usuários: criar contas, definir função, resetar senha e desativar |
+| `operator` | Painel operacional: patrimônio, filtros, manutenção, estoque, movimentações, suporte e caixa comercial. Vê os usuários, mas não os altera |
+| `client` | Somente a área do cliente: os próprios bens, movimentações e chamados de suporte |
 
-Para promover um usuário a admin, rode no SQL Editor do Supabase:
+Toda alteração importante fica registrada pelo banco em `audit_logs`.
+
+O **primeiro** administrador é criado assim: cadastre o usuário em
+**Authentication → Users** e rode no SQL Editor do Supabase:
 
 ```sql
 update public.profiles p
@@ -179,25 +188,32 @@ where u.id = p.id and lower(u.email) = lower('email@exemplo.com');
 
 ```text
 INFOTEC/
-├── .github/workflows/pages.yml   # testes automáticos + deploy reserva no GitHub Pages
+├── .github/workflows/tests.yml   # testes automáticos a cada push e pull request
 ├── assets/
 │   ├── css/                      # estilos compartilhados
 │   └── js/
 │       ├── supabase-config.js    # URL + chave pública do Supabase
 │       ├── supabase-client.js    # cria o cliente do Supabase
 │       ├── supabase-service.js   # todas as chamadas ao banco
+│       ├── data.js               # dados de demonstração (sem Supabase)
 │       ├── app.js                # painel administrativo
 │       ├── client-portal.js      # área do cliente
 │       ├── password-change.js    # troca de senha obrigatória no primeiro acesso
 │       ├── support-admin.js      # tela de chamados de suporte do administrador
 │       ├── mobile-menu.js        # menu lateral em gaveta no celular
-│       ├── support.js            # formulário de suporte
+│       ├── support.js            # formulário público de suporte antigo (sem uso; o suporte está na área do cliente)
 │       └── infotec-contact.js    # formulário de contato comercial
-├── docs/                         # documentação e guia do Supabase
-├── pages/                        # telas do sistema
+├── docs/                         # documentação completa (MD e PDF), arquitetura e guia do Supabase
+├── pages/
+│   ├── infotec.html              # site institucional
+│   ├── index.html                # painel StockFlow (admin/operador)
+│   ├── cliente.html              # área do cliente
+│   ├── infotec-contato.html      # contato comercial
+│   └── Indexsup.html             # redireciona para a área do cliente
 ├── supabase/
-│   ├── migrations/               # schema versionado do banco
-│   └── seed.sql                  # dados de demonstração
+│   ├── migrations/               # schema versionado do banco (10 migrations)
+│   ├── seed.sql                  # dados de demonstração
+│   └── verify.sql                # conferência da instalação
 ├── tests/
 │   ├── forms.test.cjs            # testes unitários dos formulários
 │   ├── regras.test.cjs           # testes unitários das regras de negócio
@@ -224,7 +240,7 @@ INFOTEC/
 ### Testes
 
 ```bash
-# Unitários (18 testes, rodam também no GitHub Actions)
+# Unitários (28 testes, rodam também no GitHub Actions)
 node --test tests/forms.test.cjs tests/regras.test.cjs tests/senha.test.cjs tests/patrimonio-manutencao.test.cjs
 
 # Integração com o Supabase real (contas de teste nas variáveis de ambiente)
@@ -241,19 +257,19 @@ automaticamente a branch `main` em https://infotec-delta.vercel.app.
 
 Fluxo de trabalho da equipe:
 
-```bash
-git status                      # confira o que mudou
-git add <arquivos alterados>    # nunca adicione .env ou chaves
-git commit -m "descrição da mudança"
-git push origin dev             # 1. desenvolvimento na dev
-```
-
+1. Commit e push na `dev`:
+   ```bash
+   git status                      # confira o que mudou
+   git add <arquivos alterados>    # nunca adicione .env ou chaves
+   git commit -m "descrição da mudança"
+   git push origin dev
+   ```
 2. Abrir um pull request `dev → main` no GitHub e fazer o merge.
-3. A Vercel detecta o push na `main` e publica a nova versão em cerca de 1 minuto.
+3. A Vercel detecta a mudança na `main` e publica a nova versão em cerca de
+   1 minuto.
 
-A cada push, o **GitHub Actions** também roda os testes automatizados (aba
-**Actions**). O GitHub Pages (https://tvsinho8990-hub.github.io/INFOTEC/)
-continua ativo como endereço reserva.
+A cada push e pull request, o **GitHub Actions** roda os testes automatizados
+(aba **Actions**).
 
 **Configuração da Vercel (já feita):** Application Preset `Other`, Root
 Directory `./`, sem build command, sem install command e sem variáveis de
@@ -264,6 +280,9 @@ pública de `assets/js/supabase-config.js`.
 
 - **Authentication → URL Configuration:** cadastrar
   `https://infotec-delta.vercel.app` em *Site URL* e em *Redirect URLs*.
+- **Authentication → Sign In / Providers → Email:** deixar o cadastro de
+  contas ativado e desligar *Confirm email*, para o admin criar usuários pelo
+  painel.
 
 ## Banco de dados e migrations
 
@@ -278,9 +297,9 @@ npx supabase db push --remote
 
 Sem a CLI, abra o **SQL Editor** do Supabase e rode cada arquivo de
 `supabase/migrations/` **em ordem de nome** (de `2026112801_...` até
-`2026120504_...`). No fim, rode `notify pgrst, 'reload schema';`. Se aparecer
-"Estrutura de manutenção não encontrada no Supabase", falta aplicar a
-`2026120501_asset_maintenances.sql`.
+`2026120504_...`). No fim, rode `notify pgrst, 'reload schema';`. Todas podem
+rodar de novo sem erro. Se faltar alguma, o próprio sistema mostra uma mensagem
+dizendo qual migration aplicar.
 
 Guia completo: [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
 
@@ -296,13 +315,16 @@ estão em [CONTRIBUTING.md](CONTRIBUTING.md).
 - As permissões são garantidas pelas políticas RLS no banco, não pelo front-end.
 - Use contas e dados de demonstração em testes e troque senhas fracas antes de
   usar o sistema com dados reais.
+- O sistema guarda dados pessoais (nome, e-mail, matrícula, telefone): siga as
+  regras de LGPD do [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentação complementar
 
-- 📘 **[docs/DOCUMENTACAO_COMPLETA.md](docs/DOCUMENTACAO_COMPLETA.md)**: documentação completa da N1 e da N2 (identidade, equipe, Scrum, backlog, requisitos, histórias, MER, API, autenticação, segurança e testes). Versão em PDF: [docs/Documentacao_StockFlow_INFOTEC.pdf](docs/Documentacao_StockFlow_INFOTEC.pdf).
+- 📘 **[docs/DOCUMENTACAO_COMPLETA.md](docs/DOCUMENTACAO_COMPLETA.md)**: documentação completa da N1 e da N2 (identidade, equipe, Scrum, backlog, requisitos, histórias, MER, API, autenticação, manutenção, filtros, suporte, segurança, testes e deploy). Versão em PDF: [docs/Documentacao_StockFlow_INFOTEC.pdf](docs/Documentacao_StockFlow_INFOTEC.pdf).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): arquitetura do sistema.
 - [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md): configuração do banco.
 - [docs/documentacao.html](docs/documentacao.html): informações institucionais e padrões da INFOTEC.
+- [CONTRIBUTING.md](CONTRIBUTING.md): como contribuir, migrations, segurança e LGPD.
 - [production-checklist.md](production-checklist.md): checklist antes de ir para produção.
 
 ---

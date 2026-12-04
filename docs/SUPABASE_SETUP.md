@@ -11,12 +11,27 @@ Não copie nem publique a chave `service_role`.
 
 ## 2. Aplicar o banco
 
-No SQL Editor do Supabase, execute em ordem:
+No SQL Editor do Supabase (**SQL Editor → New query**), execute em ordem de
+nome todos os arquivos de `supabase/migrations/`:
 
-1. `supabase/migrations/2026112801_stockflow_schema.sql`
-2. `supabase/migrations/2026120201_contact_requests_staff_read.sql`
-3. `supabase/migrations/2026120202_client_portal_read.sql`
-4. `supabase/seed.sql` (somente para dados demonstrativos iniciais)
+| Ordem | Migration | O que faz |
+|---|---|---|
+| 1 | `2026112801_stockflow_schema.sql` | Tipos, tabelas, RLS, triggers, auditoria, índices e bucket |
+| 2 | `2026120201_contact_requests_staff_read.sql` | Caixa comercial lida só pela equipe |
+| 3 | `2026120202_client_portal_read.sql` | Regras da área do cliente |
+| 4 | `2026120401_handle_new_user.sql` | Perfil criado automaticamente no cadastro |
+| 5 | `2026120402_admin_manages_profiles.sql` | Só o admin altera perfis e funções |
+| 6 | `2026120403_password_change.sql` | Senha provisória, troca obrigatória e reset pelo admin |
+| 7 | `2026120501_asset_maintenances.sql` | Módulo de manutenção |
+| 8 | `2026120502_rename_asset_condition_ruim.sql` | Conservação "Necessita manutenção" vira "Ruim" |
+| 9 | `2026120503_support_requests_portal.sql` | Status do suporte e vínculo do chamado ao cliente |
+| 10 | `2026120504_support_ticket_details.sql` | Detalhes e histórico dos chamados |
+
+No fim, rode `notify pgrst, 'reload schema';`. Todas as migrations podem rodar
+de novo sem erro, mas sempre **todas e em ordem**: as primeiras recriam funções
+que as seguintes atualizam.
+
+Opcional: `supabase/seed.sql` para dados demonstrativos iniciais.
 
 O seed agora ignora registros que já existem: ele não redefine saldos de
 estoque, estados de patrimônio ou alterações feitas depois da instalação. Em
@@ -42,7 +57,17 @@ fork ou ambiente novo, use os valores do projeto Supabase correspondente.
 
 ## 4. Criar usuários
 
-Com a migration `2026120401_handle_new_user.sql` aplicada, todo usuário criado no Supabase Auth recebe automaticamente um perfil em `public.profiles` com papel `client`. Para um administrador, crie o usuário no Auth e depois promova o perfil:
+Antes, em **Authentication → Sign In / Providers → Email**, deixe o cadastro de
+contas ativado e desligue *Confirm email*.
+
+Depois que existe um administrador, os usuários são criados **pelo painel**
+(tela *Novo usuário*): nome, e-mail, função e senha provisória `123456`. No
+primeiro login o sistema obriga a troca da senha, e o admin pode resetá-la
+depois na tela de usuários.
+
+O **primeiro** administrador é criado à mão: crie o usuário em
+**Authentication → Users** (a migration `2026120401_handle_new_user.sql` cria o
+perfil como `client`) e promova o perfil:
 
 ```sql
 update public.profiles p
@@ -88,8 +113,12 @@ Quando a configuração está preenchida, o frontend usa o Supabase para:
 - autenticação, sessão e validação do perfil;
 - consulta e gravação de patrimônio, estoque e movimentações;
 - portal cliente com leitura limitada aos patrimônios e movimentações associados ao próprio perfil;
-- solicitações de suporte e comerciais, incluindo anexos privados;
-- consulta de auditoria e dados administrativos.
+- manutenção de patrimônios e tela de filtros;
+- gestão de usuários pelo admin (criar, função, reset de senha, desativar);
+- central de suporte na área do cliente e atendimento pelo painel (status,
+  prazo, observação e histórico);
+- contato comercial público e caixa de entrada do painel;
+- auditoria das alterações em `audit_logs`.
 
 Sem essa configuração, alguns módulos mantêm um fallback local de demonstração.
 Esse fallback não fornece autenticação: o painel administrativo e o portal do
@@ -101,7 +130,7 @@ No SQL Editor, execute `supabase/verify.sql` após aplicar a migração e o seed
 
 Os resultados devem mostrar:
 
-- as 11 tabelas públicas principais;
+- as tabelas públicas principais;
 - políticas de segurança;
 - gatilhos de movimentação e auditoria;
 - dados iniciais de departamentos, categorias, patrimônio e estoque;
@@ -121,8 +150,8 @@ Para vincular um administrador criado em **Authentication**, copie o UUID e use 
 7. Cadastre ou edite um produto e confirme em `public.stock_items`.
 8. Registre entrada ou saída e confira o saldo em `public.stock_items`.
 9. Confirme o histórico em `public.stock_movements`.
-10. Envie uma solicitação com anexo e confirme em `public.support_requests`.
-11. Confirme o arquivo no bucket privado `support-attachments`.
+10. Na área do cliente, abra um chamado em *Central de suporte* e confirme em `public.support_requests`.
+11. No painel, atenda o chamado em *Suporte → Atender* e confirme o histórico em `public.support_request_history`.
 12. Confira as alterações em `public.audit_logs`.
 
 Se a operação falhar, abra o Console do navegador com `F12` e procure o código
@@ -133,11 +162,11 @@ Postgres ou a mensagem exibida pelo Supabase antes de repetir o cadastro.
 O arquivo `assets/js/supabase-config.js` contém somente a URL e a chave pública
 `publishable`/`anon`. Ele pode ser publicado no frontend estático.
 
-Não adicionarei a chave `service_role` ou `secret` ao projeto.
+A chave `service_role`/`secret` nunca deve ser adicionada ao projeto.
 
 Ao configurar um novo ambiente ou alterar o domínio:
 
-- confirme o domínio permitido em **Supabase > Authentication > URL Configuration**;
+- confirme o domínio da Vercel (`https://infotec-delta.vercel.app`) em **Supabase > Authentication > URL Configuration**;
 - revise as políticas RLS em todas as tabelas;
 - confirme que o bucket `support-attachments` continua privado;
 - desative usuários temporários e contas de teste;
