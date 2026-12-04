@@ -42,13 +42,14 @@ fork ou ambiente novo, use os valores do projeto Supabase correspondente.
 
 ## 4. Criar usuários
 
-No Supabase Auth, crie os usuários administradores. Depois, insira o perfil correspondente em `public.profiles` com o mesmo UUID do usuário.
-
-Exemplo:
+Com a migration `2026120401_handle_new_user.sql` aplicada, todo usuário criado no Supabase Auth recebe automaticamente um perfil em `public.profiles` com papel `client`. Para um administrador, crie o usuário no Auth e depois promova o perfil:
 
 ```sql
-insert into public.profiles (id, name, registration, role, active)
-values ('UUID-DO-USUARIO-NO-AUTH', 'Nome do Administrador', '001245', 'admin', true);
+update public.profiles p
+set role = 'admin', name = 'Nome do Administrador', active = true
+from auth.users u
+where u.id = p.id
+  and lower(u.email) = lower('admin@exemplo.com');
 ```
 
 Somente perfis com função `admin` ou `operator` podem acessar o painel.

@@ -809,7 +809,8 @@
                 currentUser = null;
                 gravarSessao(null);
                 if (erro) {
-                    erro.textContent = 'E-mail ou senha inválidos.';
+                    const credenciaisInvalidas = !error || error.status === 400 || !error.message;
+                    erro.textContent = credenciaisInvalidas ? 'E-mail ou senha inválidos.' : error.message;
                     erro.style.display = 'block';
                 }
                 return;
