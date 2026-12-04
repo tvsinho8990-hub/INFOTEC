@@ -261,6 +261,11 @@ Sem a CLI, abra o **SQL Editor** do Supabase e rode cada arquivo de
 
 Guia completo: [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
 
+## Como contribuir
+
+Fluxo de branches, regras do banco (migrations) e cuidados de segurança e LGPD
+estão em [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Segurança
 
 - Nunca publique a chave `service_role`/`secret` nem arquivos `.env`.
