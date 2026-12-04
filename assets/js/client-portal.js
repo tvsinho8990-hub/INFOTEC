@@ -51,6 +51,7 @@
         byId('client-view-title').textContent = titles[name] || 'Portal do cliente';
 
         if (name === 'support') {
+            fillSupportAssets();
             void loadSupportRequests();
         }
     }
@@ -414,6 +415,69 @@
                 color: #8995a7;
             }
 
+            #client-support-form > .support-fields,
+            #client-support-form > .support-field.full,
+            #client-support-form > #support-submit {
+                grid-column: 1 / -1;
+            }
+
+            #client-support-form > .support-fields {
+                margin-top: 0;
+            }
+
+            #client-support-form > .support-field.full {
+                margin-top: 0;
+            }
+
+            #client-support-form > #support-submit {
+                justify-self: end;
+                align-self: start;
+            }
+
+            #client-support .support-field-pair {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+                gap: 12px;
+            }
+
+            #client-support .support-details summary {
+                cursor: pointer;
+                font-weight: 600;
+                color: #253858;
+            }
+
+            #client-support .support-details-body {
+                margin-top: 10px;
+                font-size: 13px;
+                color: #40516b;
+            }
+
+            #client-support .support-details-body p {
+                margin: 4px 0;
+            }
+
+            #client-support .support-history {
+                list-style: none;
+                margin: 12px 0 0;
+                padding: 0 0 0 14px;
+                border-left: 2px solid #dce3ed;
+            }
+
+            #client-support .support-history li {
+                margin-bottom: 10px;
+            }
+
+            #client-support .support-history span {
+                display: block;
+                font-size: 11px;
+                color: #8995a7;
+            }
+
+            #client-support .support-history p {
+                margin: 2px 0 0;
+                white-space: pre-wrap;
+            }
+
             @media (max-width: 700px) {
                 #client-support {
                     padding: 18px 14px;
@@ -475,11 +539,14 @@
                                 <label for="support-category">Categoria</label>
                                 <select id="support-category" required>
                                     <option value="">Selecione uma categoria</option>
-                                    <option value="Problema técnico">Problema técnico</option>
-                                    <option value="Patrimônio">Patrimônio</option>
-                                    <option value="Acesso ao sistema">Acesso ao sistema</option>
-                                    <option value="Dúvida">Dúvida</option>
-                                    <option value="Outro">Outro</option>
+                                    <option>Problema no sistema</option>
+                                    <option>Patrimônio e tombamento</option>
+                                    <option>Estoque e movimentações</option>
+                                    <option>Acesso e permissões</option>
+                                    <option>Equipamentos</option>
+                                    <option>Solicitação de melhoria</option>
+                                    <option>Dúvida</option>
+                                    <option>Outros</option>
                                 </select>
                             </div>
 
@@ -489,7 +556,48 @@
                                     <option value="Baixa">Baixa</option>
                                     <option value="Média" selected>Média</option>
                                     <option value="Alta">Alta</option>
+                                    <option value="Urgente">Urgente</option>
                                 </select>
+                            </div>
+
+                            <div class="support-field">
+                                <label for="support-asset">Patrimônio relacionado</label>
+                                <select id="support-asset">
+                                    <option value="">Nenhum / não se aplica</option>
+                                </select>
+                            </div>
+
+                            <div class="support-field">
+                                <label for="support-impact">Impacto no seu trabalho</label>
+                                <select id="support-impact" required>
+                                    <option value="">Selecione</option>
+                                    <option>Não impede minhas atividades</option>
+                                    <option>Prejudica parcialmente minhas atividades</option>
+                                    <option>Impede totalmente minhas atividades</option>
+                                </select>
+                            </div>
+
+                            <div class="support-field">
+                                <label for="support-phone">Telefone para contato</label>
+                                <input id="support-phone" type="tel" maxlength="20" required
+                                       pattern="[0-9()+ -]{8,20}" title="Use apenas números, espaços, parênteses, + ou -"
+                                       placeholder="(69) 99999-9999" autocomplete="tel">
+                            </div>
+
+                            <div class="support-field support-field-pair">
+                                <div class="support-field">
+                                    <label for="support-extension">Ramal</label>
+                                    <input id="support-extension" type="text" inputmode="numeric" maxlength="10"
+                                           pattern="[0-9]{1,10}" title="Use apenas números" placeholder="Opcional">
+                                </div>
+                                <div class="support-field">
+                                    <label for="support-contact">Prefere retorno por</label>
+                                    <select id="support-contact">
+                                        <option>E-mail</option>
+                                        <option>Telefone</option>
+                                        <option>WhatsApp</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
 
@@ -537,15 +645,16 @@
                             <thead>
                                 <tr>
                                     <th>Protocolo</th>
-                                    <th>Assunto</th>
+                                    <th>Assunto e andamento</th>
                                     <th>Data</th>
+                                    <th>Prazo</th>
                                     <th>Status</th>
                                 </tr>
                             </thead>
 
                             <tbody id="support-requests-list">
                                 <tr>
-                                    <td colspan="4" class="client-empty">
+                                    <td colspan="5" class="client-empty">
                                         Carregando solicitações...
                                     </td>
                                 </tr>
@@ -613,12 +722,18 @@
                 prioridade: byId('support-priority').value,
                 assunto: byId('support-subject').value.trim(),
                 mensagem: byId('support-message').value.trim(),
+                patrimonio: byId('support-asset').value,
+                impacto: byId('support-impact').value,
+                telefone: byId('support-phone').value.trim(),
+                ramal: byId('support-extension').value.trim(),
+                contato: byId('support-contact').value,
                 anexo: null
             };
 
             await service.createSupportRequest(request);
 
             byId('client-support-form').reset();
+            fillSupportAssets();
             message.textContent = 'Solicitação enviada com sucesso!';
 
             await loadSupportRequests();
@@ -633,12 +748,34 @@
         }
     }
 
+    // Patrimônios do próprio cliente para vincular ao chamado.
+    function fillSupportAssets() {
+        const select = byId('support-asset');
+        if (!select) return;
+        const current = select.value;
+        const options = [new Option('Nenhum / não se aplica', '')];
+        state.assets.forEach((asset) => {
+            options.push(new Option(`${asset.code} · ${asset.description || ''}`, asset.code));
+        });
+        select.replaceChildren(...options);
+        if (state.assets.some((asset) => asset.code === current)) select.value = current;
+    }
+
+    function addDetailLine(container, label, value) {
+        if (!value) return;
+        const line = document.createElement('p');
+        const strong = document.createElement('strong');
+        strong.textContent = `${label}: `;
+        line.append(strong, String(value));
+        container.appendChild(line);
+    }
+
     function renderSupportRequests(requests) {
         const tbody = byId('support-requests-list');
         tbody.replaceChildren();
 
         if (!requests.length) {
-            renderEmpty(tbody, 4, 'Você ainda não possui solicitações de suporte.');
+            renderEmpty(tbody, 5, 'Você ainda não possui solicitações de suporte.');
             return;
         }
 
@@ -646,8 +783,47 @@
             const row = document.createElement('tr');
 
             addCell(row, request.protocol);
-            addCell(row, request.subject);
+
+            const subjectCell = document.createElement('td');
+            const details = document.createElement('details');
+            details.className = 'support-details';
+            const summary = document.createElement('summary');
+            summary.textContent = request.subject || '—';
+            details.appendChild(summary);
+
+            const body = document.createElement('div');
+            body.className = 'support-details-body';
+            addDetailLine(body, 'Categoria', request.category);
+            addDetailLine(body, 'Patrimônio', request.asset_code);
+            addDetailLine(body, 'Impacto', request.impact);
+            addDetailLine(body, 'Retorno da equipe', request.staff_note);
+
+            const history = request.history || [];
+            if (history.length) {
+                const list = document.createElement('ol');
+                list.className = 'support-history';
+                history.forEach((item) => {
+                    const li = document.createElement('li');
+                    const when = document.createElement('span');
+                    when.textContent = formatDate(item.created_at);
+                    const what = document.createElement('strong');
+                    what.textContent = item.status;
+                    li.append(when, what);
+                    if (item.note) {
+                        const note = document.createElement('p');
+                        note.textContent = item.note;
+                        li.appendChild(note);
+                    }
+                    list.appendChild(li);
+                });
+                body.appendChild(list);
+            }
+            details.appendChild(body);
+            subjectCell.appendChild(details);
+            row.appendChild(subjectCell);
+
             addCell(row, formatDate(request.created_at));
+            addCell(row, request.due_date ? request.due_date.split('-').reverse().join('/') : '—');
             addStatusCell(row, request.status);
 
             tbody.appendChild(row);
@@ -660,13 +836,13 @@
         if (!tbody) return;
 
         if (!service || typeof service.listMySupportRequests !== 'function') {
-            renderEmpty(tbody, 4, 'O serviço de suporte não está disponível.');
+            renderEmpty(tbody, 5, 'O serviço de suporte não está disponível.');
             return;
         }
 
         tbody.innerHTML = `
             <tr>
-                <td colspan="4" class="client-empty">
+                <td colspan="5" class="client-empty">
                     Carregando solicitações...
                 </td>
             </tr>
@@ -680,7 +856,7 @@
 
             renderEmpty(
                 tbody,
-                4,
+                5,
                 error && error.message
                     ? error.message
                     : 'Não foi possível carregar suas solicitações.'

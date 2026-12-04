@@ -48,6 +48,59 @@
         return profile;
     }
 
+    // Tabela, coluna ou função que ainda não existe no banco (migration não aplicada).
+    const MISSING_STRUCTURE_CODES = ['PGRST200', 'PGRST202', 'PGRST204', 'PGRST205', '42703', '42P01', '42883'];
+
+    function isMissingStructure(error) {
+        if (!error || typeof error !== 'object') return false;
+        const text = String(error.message || '').toLowerCase();
+        return MISSING_STRUCTURE_CODES.includes(String(error.code || ''))
+            || text.includes('in the schema cache')
+            || text.includes('could not find the function');
+    }
+
+    const MIGRATIONS_BY_OBJECT = [
+        { names: ['support_request_history', 'contact_preference', 'asset_code', 'due_date', 'staff_note', 'assignee_id', 'extension', 'impact', 'phone'],
+          file: '2026120504_support_ticket_details.sql', feature: 'Os detalhes do chamado de suporte' },
+        { names: ['asset_maintenances', 'open_asset_maintenance', 'update_asset_maintenance_status'],
+          file: '2026120501_asset_maintenances.sql', feature: 'A estrutura de manutenção' },
+        { names: ['clear_password_change_flag', 'admin_reset_password', 'must_change_password'],
+          file: '2026120403_password_change.sql', feature: 'A troca de senha' }
+    ];
+
+    function missingStructureMessage(text) {
+        const found = MIGRATIONS_BY_OBJECT.find((item) => item.names.some((name) => text.includes(name)));
+        if (!found) {
+            return 'Uma parte do banco de dados ainda não foi atualizada. Aplique as migrations pendentes de supabase/migrations no SQL Editor do Supabase.';
+        }
+        return `${found.feature} ainda não foi ativada no Supabase. Aplique a migration ${found.file} no SQL Editor e rode notify pgrst, 'reload schema';`;
+    }
+
+    const SUPPORT_BASE_COLUMNS = 'id,protocol,name,email,category,priority,subject,message,attachment_name,status,created_at';
+    const SUPPORT_DETAIL_COLUMNS = SUPPORT_BASE_COLUMNS
+        + ',phone,extension,contact_preference,asset_code,impact,due_date,staff_note,updated_at'
+        + ',support_request_history(id,status,note,due_date,created_at)';
+
+    // Lista chamados com detalhes e histórico; sem a migration 2026120504, usa as colunas antigas.
+    async function selectSupportRequests(applyFilter) {
+        const run = (columns) => applyFilter(client.from('support_requests').select(columns))
+            .order('created_at', { ascending: false });
+
+        let { data, error } = await run(SUPPORT_DETAIL_COLUMNS);
+        if (error && isMissingStructure(error)) {
+            console.warn('StockFlow: detalhes do chamado indisponíveis; aplique a migration 2026120504_support_ticket_details.sql.');
+            ({ data, error } = await run(SUPPORT_BASE_COLUMNS));
+        }
+        if (error) throw translateError(error);
+
+        return (data || []).map((request) => ({
+            ...request,
+            history: (request.support_request_history || [])
+                .slice()
+                .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
+        }));
+    }
+
     function translateError(error) {
         if (!error || typeof error !== 'object') return error;
         if (typeof error.code === 'string' && error.code.startsWith('PROFILE_')) return error;
@@ -69,8 +122,8 @@
             message = 'A nova senha precisa ser diferente da senha atual.';
         } else if (code === 'reauthentication_needed' || text.includes('reauthentication')) {
             message = 'Por segurança, saia e entre novamente antes de trocar a senha.';
-        } else if (code === 'PGRST202' || text.includes('could not find the function')) {
-            message = 'A troca de senha ainda não foi ativada no banco. Peça ao administrador para aplicar a atualização do banco de dados.';
+        } else if (isMissingStructure(error)) {
+            message = missingStructureMessage(text);
         } else if (code === 'signup_disabled' || text.includes('signups not allowed')) {
             message = 'O cadastro de novas contas está desativado no Supabase (Authentication → Sign In / Providers).';
         } else if (code === 'email_address_invalid' || text.includes('invalid format') || text.includes('email address') && text.includes('invalid')) {
@@ -79,8 +132,6 @@
             message = 'Muitas tentativas em sequência. Aguarde alguns minutos e tente novamente.';
         } else if (code === 'PGRST116' || text.includes('cannot coerce the result')) {
             message = 'Registro não encontrado ou duplicado no banco de dados.';
-        } else if (code === 'PGRST202' || code === 'PGRST205' || text.includes('in the schema cache')) {
-            message = 'Estrutura de manutenção não encontrada no Supabase. Aplique a migration 2026120501_asset_maintenances.sql no SQL Editor do Supabase e recarregue o schema.';
         } else if (code === '23505') {
             message = 'Já existe um registro com esses dados. Verifique código, nome ou matrícula.';
         } else if (code === '23503') {
@@ -660,23 +711,40 @@
             if (authError) throw authError;
             if (!authData.user) throw new Error('Faça login para abrir uma solicitação de suporte.');
 
-            const { data, error } = await client
+            const base = {
+                protocol: request.protocolo,
+                name: request.nome,
+                email: request.email || authData.user.email,
+                category: request.categoria,
+                priority: request.prioridade,
+                subject: request.assunto,
+                message: request.mensagem,
+                attachment_name: request.anexo || null,
+                status: 'Aberta'
+            };
+            const details = {
+                phone: request.telefone || null,
+                extension: request.ramal || null,
+                contact_preference: request.contato || null,
+                asset_code: request.patrimonio || null,
+                impact: request.impacto || null
+            };
+
+            const insert = (payload) => client
                 .from('support_requests')
-                .insert({
-                    protocol: request.protocolo,
-                    name: request.nome,
-                    email: request.email || authData.user.email,
-                    category: request.categoria,
-                    priority: request.prioridade,
-                    subject: request.assunto,
-                    message: request.mensagem,
-                    attachment_name: request.anexo || null,
-                    status: 'Aberta'
-                })
+                .insert(payload)
                 .select('id,protocol,status,created_at')
                 .single();
 
-            if (error) throw error;
+            let { data, error } = await insert({ ...base, ...details });
+
+            // Banco sem a migration 2026120504: grava o chamado sem os campos novos.
+            if (error && isMissingStructure(error)) {
+                console.warn('StockFlow: detalhes do chamado não gravados; aplique a migration 2026120504_support_ticket_details.sql.');
+                ({ data, error } = await insert(base));
+            }
+
+            if (error) throw translateError(error);
             return data;
         },
 
@@ -686,18 +754,10 @@
             const { data: authData, error: authError } = await client.auth.getUser();
 
             if (authError) throw authError;
-            if (!authData.user || !authData.user.email) {
-                throw new Error('Faça login para consultar suas solicitações.');
-            }
+            if (!authData.user) throw new Error('Faça login para consultar suas solicitações.');
 
-            const { data, error } = await client
-                .from('support_requests')
-                .select('id,protocol,name,email,category,priority,subject,message,attachment_name,status,created_at')
-                .eq('email', authData.user.email)
-                .order('created_at', { ascending: false });
-
-            if (error) throw error;
-            return data || [];
+            // A RLS já limita o cliente aos próprios chamados (requester_id = auth.uid()).
+            return selectSupportRequests((query) => query.eq('requester_id', authData.user.id));
         },
 
         async listSupportRequestsForStaff() {
@@ -708,40 +768,38 @@
             if (authError) throw authError;
             if (!authData.user) throw new Error('Faça login para consultar as solicitações.');
 
+            return selectSupportRequests((query) => query);
+        },
+
+        // Atendimento pela equipe: status, prazo e observação. O banco grava o histórico.
+        async updateSupportRequest(requestId, changes = {}) {
+            if (!client) throw new Error('Supabase não configurado.');
+            if (!requestId) throw new Error('Solicitação não identificada.');
+
+            const payload = {};
+
+            if (changes.status !== undefined) {
+                if (!SUPPORT_STATUSES.includes(changes.status)) throw new Error('Status de solicitação inválido.');
+                payload.status = changes.status;
+            }
+            if (changes.prazo !== undefined) payload.due_date = changes.prazo || null;
+            if (changes.observacao !== undefined) payload.staff_note = String(changes.observacao || '').trim() || null;
+
+            if (!Object.keys(payload).length) throw new Error('Nada para atualizar.');
+
             const { data, error } = await client
                 .from('support_requests')
-                .select('id,protocol,name,email,category,priority,subject,message,attachment_name,status,created_at')
-                .order('created_at', { ascending: false });
+                .update(payload)
+                .eq('id', requestId)
+                .select('id,protocol,status');
 
-            if (error) throw error;
-            return data || [];
+            if (error) throw translateError(error);
+            if (!data || data.length === 0) throw new Error('Você não tem permissão para atualizar esta solicitação.');
+            return data[0];
         },
 
         async updateSupportRequestStatus(requestId, status) {
-            if (!client) throw new Error('Supabase não configurado.');
-
-            if (!requestId) {
-                throw new Error('Solicitação não identificada.');
-            }
-
-            if (!SUPPORT_STATUSES.includes(status)) {
-                throw new Error('Status de solicitação inválido.');
-            }
-
-            const { data: authData, error: authError } = await client.auth.getUser();
-
-            if (authError) throw authError;
-            if (!authData.user) throw new Error('Faça login para atualizar a solicitação.');
-
-            const { data, error } = await client
-                .from('support_requests')
-                .update({ status })
-                .eq('id', requestId)
-                .select('id,protocol,status')
-                .single();
-
-            if (error) throw error;
-            return data;
+            return service.updateSupportRequest(requestId, { status });
         },
 
         async getSupportRequestCount() {
